@@ -147,11 +147,14 @@ struct Player {
     bool grounded = false;
     bool wasGrounded = true; // in the step before, to notice landings
     bool facingLeft = false;
-    bool launched = false;     // thrown up by a spring: releasing jump does not cut it short
+    bool launched = false; // thrown up (spring, stomp, hit): releasing jump does not cut it short
     float invulnerable = 0.0F; // seconds left
     float dropTime = 0.0F;     // seconds left of falling through planks
     float carryX = 0.0F;       // horizontal speed of the moving platform stood on
     float lastVelocityY = 0.0F;
+    // Where the bottom of its box was (centre x, bottom y) before each of the last two physics
+    // steps, newest first, to tell a stomp from a hit (see landsOn()).
+    std::array<glm::vec2, 2> feetBefore{};
 };
 
 // Hurts the player on touch; from above it is stomped, unless it is spiky.
@@ -411,9 +414,9 @@ private:
         m_renderer.begin(m_camera);
         m_renderer.drawTileLayer(m_level.decor, m_tiles, kDecorTint);
         m_renderer.drawTileLayer(m_level.ground, m_tiles);
-        m_smoke.draw(m_renderer);      // behind the rocket
-        if (m_state != State::Title) { // the title shows the level without its things
-            m_scene.render(m_renderer, interpolationAlpha()); // every sprite, by layer
+        m_smoke.draw(m_renderer);                    // behind the rocket
+        if (m_state != State::Title) {               // the title shows the level without its things
+            m_scene.render(m_renderer, drawAlpha()); // every sprite, by layer
         }
         drawWeather(look.weather);
         if (m_showPhysics) {
@@ -629,6 +632,7 @@ private:
         auto& body = registry.get<astra2d::RigidBody>(m_player);
         auto& collider = registry.get<astra2d::Collider>(m_player);
         const auto& in = input();
+        player.feetBefore = {bottomCenter(m_player), player.feetBefore[0]};
         const float moveX = m_actions.axis("move_x", in);
         const bool down = m_actions.axis("move_y", in) < -0.5F;
         bool jumpPressed = m_actions.isPressed("jump", in); // since the previous step
@@ -826,9 +830,7 @@ private:
         if (enemy == nullptr) {
             return;
         }
-        // The normal points from a to b; turned to point from the enemy to the player.
-        const glm::vec2 fromEnemy = event.a == other ? event.normal : -event.normal;
-        if (fromEnemy.y > 0.5F && enemy->stompable) {
+        if (enemy->stompable && landsOn(other)) {
             stomp(other);
         } else if (registry.get<Player>(m_player).invulnerable <= 0.0F) {
             const float side = registry.get<Transform>(m_player).position.x <
@@ -904,6 +906,31 @@ private:
         m_smoke.stream(at - glm::vec2{0.0F, kExhaustOffset + 6.0F}, 40.0F, dt);
     }
 
+    // A stomp: in one of the last two steps the player's feet were at or above the enemy's top,
+    // over it. Not the contact normal: a fast fall sinks several units into the enemy in the
+    // step before the contact exists, and near its edge the normal then comes out sideways.
+    [[nodiscard]] bool landsOn(Entity enemy) const
+    {
+        const auto& registry = m_scene.registry();
+        const auto& collider = registry.get<astra2d::Collider>(enemy);
+        const glm::vec2 enemyBottom = bottomCenter(enemy);
+        const float top = enemyBottom.y + (2.0F * collider.halfExtents.y);
+        const float reach =
+            collider.halfExtents.x + registry.get<astra2d::Collider>(m_player).halfExtents.x;
+        return std::ranges::any_of(registry.get<Player>(m_player).feetBefore, [&](glm::vec2 f) {
+            return f.y >= top - 1.0F && std::abs(f.x - enemyBottom.x) < reach;
+        });
+    }
+
+    // The middle of the bottom edge of an entity's collider.
+    [[nodiscard]] glm::vec2 bottomCenter(Entity entity) const
+    {
+        const auto& registry = m_scene.registry();
+        const auto& collider = registry.get<astra2d::Collider>(entity);
+        return registry.get<Transform>(entity).position + collider.offset -
+               glm::vec2{0.0F, collider.halfExtents.y};
+    }
+
     void stomp(Entity enemy)
     {
         auto& registry = m_scene.registry();
@@ -922,6 +949,7 @@ private:
         // Holding jump bounces as high as a jump.
         body.velocity.y =
             m_actions.isHeld("jump", input()) ? m_tuning.jumpSpeed : m_tuning.stompBounce;
+        player.launched = true; // not cut short like a jump whose button was let go
         player.jump.reset();
         playSound(*m_sounds.stomp, 0.7F);
         m_shake.addTrauma(0.25F);
@@ -949,12 +977,15 @@ private:
     {
         auto& registry = m_scene.registry();
         auto& player = registry.get<Player>(m_player);
-        if (player.invulnerable > 0.0F) {
+        // Not after the level ended in this step (e.g. reaching the rocket while on spikes):
+        // its coins and time are already counted.
+        if (player.invulnerable > 0.0F || m_state != State::Playing) {
             return;
         }
         --m_hearts;
         player.invulnerable = kInvulnerableTime;
         registry.get<astra2d::RigidBody>(m_player).velocity = knockback;
+        player.launched = true; // the knockback's height is not cut like a jump's
         m_shake.addTrauma(0.6F);
         if (m_hearts <= 0) {
             m_state = State::GameOver;
@@ -970,6 +1001,7 @@ private:
         registry.get<Transform>(m_player).position = m_respawn;
         registry.get<astra2d::RigidBody>(m_player).velocity = glm::vec2{0.0F};
         registry.get<Player>(m_player).jump.reset();
+        registry.get<Player>(m_player).feetBefore.fill(bottomCenter(m_player)); // not where it was
         m_scene.resetInterpolation(m_player); // a teleport, not a slide
         followPlayer(0.0F, true);
     }
@@ -1242,6 +1274,17 @@ private:
 
     // --- Camera and drawing -------------------------------------------------------------------
 
+    // How far between the last two steps things are drawn. Frozen while the world is not
+    // stepped (paused, game over, level clear): the application's alpha keeps running, which
+    // would draw every moving thing at a different in-between position each frame.
+    [[nodiscard]] float drawAlpha()
+    {
+        if (m_state == State::Playing) {
+            m_frozenAlpha = interpolationAlpha();
+        }
+        return m_frozenAlpha;
+    }
+
     // Moves the camera towards the player (at once if @p snap), a little ahead in the direction
     // they face; m_follow keeps it inside the level.
     void followPlayer(float dt, bool snap)
@@ -1250,7 +1293,7 @@ private:
         if (!registry.valid(m_player)) {
             return;
         }
-        const glm::vec2 player = m_scene.worldTransform(m_player, interpolationAlpha()).position;
+        const glm::vec2 player = m_scene.worldTransform(m_player, drawAlpha()).position;
         const bool left = registry.get<Player>(m_player).facingLeft;
         const glm::vec2 target = player + glm::vec2{left ? -kLookAhead : kLookAhead, 16.0F};
         if (snap) {
@@ -1792,7 +1835,8 @@ private:
 
     std::vector<Level> m_levels;
     int m_firstLevel = 0;
-    Level m_level; // the one being played
+    float m_frozenAlpha = 1.0F; // see drawAlpha()
+    Level m_level;              // the one being played
     int m_levelIndex = 0;
     Entity m_player;
     Entity m_rocket; // the goal the player boarded

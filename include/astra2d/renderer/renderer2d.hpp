@@ -149,7 +149,8 @@ public:
 
     /// The tiles of @p layer that the camera given to begin() sees, as frames of @p sheet
     /// multiplied by @p tint, so a large level costs only what is on screen.
-    /// @throws std::out_of_range if a visible tile's frame is not in @p sheet.
+    /// @throws std::out_of_range if a visible tile's frame is not in @p sheet. The tiles before it
+    ///         are already submitted, and the scene is still open: call end() as usual.
     void drawTileLayer(const TileLayer& layer, const SpriteSheet& sheet,
                        glm::vec4 tint = glm::vec4(1.0F));
 

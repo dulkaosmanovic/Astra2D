@@ -25,7 +25,7 @@ a lower layer, never a higher one. Games use only the public headers in `include
 |---|---|---|---|
 | @ref core "core" | Application, main loop, window, input, timestep, logging, assertions, CPU profiler | GLFW, GLAD, spdlog | yes |
 | @ref renderer "renderer" | Shaders, textures, batched quads, camera, sprites, animation, text | core | yes |
-| @ref assets "assets" | Load each texture, shader and font once; hot reloading | renderer, core | yes |
+| @ref assets "assets" | Load each texture, shader and effect once; hot reloading | renderer, core | yes |
 | @ref ecs "ecs" | Entities, sparse-set component storage, views, signals | core | no |
 | @ref physics "physics" | Bodies, shapes, broad and narrow phase, impulse solver, tile maps | core, GLM | no |
 | @ref audio "audio" | Sound effects and music: decoding, voices, buses, headless mixing | core, miniaudio | no |

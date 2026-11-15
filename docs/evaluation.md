@@ -222,9 +222,9 @@ against the engine's and lists the engine names and member functions it uses.
 
 | part | code lines | comment lines |
 |---|---:|---:|
-| engine (include/ + src/) | 12,686 | 2,721 |
-| unit tests | 6,423 | 325 |
-| platformer (the game) | 2,308 | 247 |
+| engine (include/ + src/) | 12,710 | 2,738 |
+| unit tests | 6,521 | 337 |
+| platformer (the game) | 2,344 | 260 |
 | other examples | 41 to 570 each | |
 
 **The game is 18 % of the engine's size.** It names 54 engine types and functions from all eight
@@ -243,7 +243,7 @@ the size of the engine, which is what made the refactorings during development s
 
 | Check | Result |
 |---|---|
-| Unit tests (GoogleTest), AddressSanitizer + UndefinedBehaviorSanitizer | 417 passed, 2 skipped (a locale that is not installed; the assert test, which is skipped when asserts are on) |
+| Unit tests (GoogleTest), AddressSanitizer + UndefinedBehaviorSanitizer | 421 passed, 2 skipped (a locale that is not installed; the assert test, which is skipped when asserts are on) |
 | The same tests under Valgrind (memcheck, leak check) | no errors, no definite or indirect leaks (the 8 death tests are left out: they abort on purpose) |
 | GCC and Clang with `-Dwerror=true` | no warnings |
 | clang-format and clang-tidy (bugprone, cppcoreguidelines, modernize, performance, readability, static analyzer) | no findings |

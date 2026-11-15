@@ -42,6 +42,12 @@ Texture2D::Texture2D(int width, int height, const std::uint8_t* bottomUpPixels,
     if (width <= 0 || height <= 0) {
         throw std::invalid_argument(std::format("Invalid texture size {}x{}", width, height));
     }
+    GLint maxSize = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSize);
+    if (width > maxSize || height > maxSize) {
+        throw std::invalid_argument(std::format(
+            "Texture size {}x{} is above this GPU's limit of {}", width, height, maxSize));
+    }
     glGenTextures(1, &m_texture);
     glBindTexture(GL_TEXTURE_2D, m_texture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, glFilter(settings.filter));

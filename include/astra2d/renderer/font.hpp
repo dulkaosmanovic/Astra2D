@@ -44,6 +44,9 @@ public:
     /// Bakes the font in @p ttf (the contents of a .ttf file) at @p pixelHeight pixels from the
     /// highest ascender to the lowest descender, into a square atlas of @p atlasSize texels.
     /// @throws std::runtime_error if the data is not a usable font or the atlas is too small.
+    /// @warning stb_truetype, which parses the font, does not check its tables against the data's
+    /// size: a file that is not a font is rejected, but a truncated or corrupt real font is read
+    /// out of bounds. Load only fonts shipped with the game, not files from users.
     FontAtlas(std::span<const std::uint8_t> ttf, float pixelHeight, int atlasSize = 512);
     /// Reads a .ttf file and bakes it; see the constructor.
     /// @throws std::runtime_error if the file cannot be read or baked.

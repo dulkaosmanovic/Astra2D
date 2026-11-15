@@ -201,6 +201,16 @@ From the pre-submission review (fix in this order; numbers in the docs only chan
 - [x] Rerun E1–E5, coverage and the test count at one commit; fix every quoted number, the E3 text and claims with no data behind them
 - [ ] Before hand-in: one more `scripts/bench_all.sh` on an otherwise idle machine (the last run was in a desktop session), then update the numbers in README, evaluation, ecs, physics and introduction
 
+From the second review (renderer, scene, debug, audio, assets, core and the game)
+- [x] Stomp judged by where the feet were before the contact, not the contact normal (a fast fall was a side hit in up to 29 % of landings)
+- [x] Stomp bounce and hit knockback no longer cut short like a released jump; no hits after the level ended in the same step
+- [x] Paused / game-over / level-clear screens draw a frozen interpolation, not one that moves with the frame rate
+- [x] Bullet claim limited to circles and non-rotating boxes (a rotating box or rotated wall can still be missed; a time-of-impact search would fix it)
+- [x] Docs no longer say the asset cache loads fonts and sounds; texture size checked against `GL_MAX_TEXTURE_SIZE`; font and shader-reload caveats documented
+- [x] `TileLayer::set` throws outside the layer in every build; negative particle area; texture lookups no longer touch the file system every frame
+- [x] Tests: a simulated jump instead of a formula, honest name for the inspector test
+- [ ] Not done (answers for the defense): `Scene::render` does not cull sprites outside the camera (tile layers do); changing a `Collider` rebuilds its shape and restarts its contacts; no tests of the game rules above the controller
+
 Stretch
 - [ ] External baselines: the same scene in Box2D (E3/E4) and the same update in EnTT (E2)
 - [ ] E1 on a second machine with a dedicated GPU

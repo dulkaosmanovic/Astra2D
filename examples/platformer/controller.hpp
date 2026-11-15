@@ -13,7 +13,7 @@ struct MoveTuning {
     float groundDecel = 2000.0F;   ///< Slowing down (or turning) on the ground.
     float airAccel = 900.0F;       ///< Steering in the air.
     float airDecel = 400.0F;       ///< Slowing down in the air without input.
-    float jumpSpeed = 390.0F;      ///< Upward speed at take-off: about 4 tiles high.
+    float jumpSpeed = 390.0F;      ///< Upward speed at take-off: about 3.8 tiles high.
     float jumpCut = 0.45F;         ///< Releasing jump while rising caps the speed at this fraction.
     float fallGravityScale = 1.7F; ///< Falling is faster than rising, which feels snappier.
     float maxFallSpeed = 420.0F;   ///< Terminal speed.

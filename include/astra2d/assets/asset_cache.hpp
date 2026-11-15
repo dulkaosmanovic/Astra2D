@@ -42,7 +42,8 @@ namespace astra2d {
 /// if ((m_reloadTimer += dt) > 0.5F) { m_reloadTimer = 0.0F; m_assets.reloadChanged(); }
 /// @endcode
 /// A reloaded texture is a new OpenGL texture with possibly another size; a SpriteSheet made from
-/// it keeps its old frame layout.
+/// it keeps its old frame layout. A reloaded shader is a new program, so uniforms set only once
+/// (not before every draw) read 0 again until they are set anew.
 class AssetCache {
 public:
     /// @param root Directory that relative paths are resolved against; empty means the working
@@ -115,6 +116,10 @@ private:
     FileWatcher m_watcher;
     std::unordered_map<std::string, std::vector<Reloader>> m_reloaders; // by file path
     std::unordered_map<const Texture2D*, TextureSource> m_textureSources;
+    // The texture for a path as the game spelled it, with its settings: a lookup without the
+    // file system calls of resolve(), for the calls every frame. Textures reload in place, so
+    // the pointers stay valid until clear().
+    std::unordered_map<std::string, Texture2D*> m_textureLookups;
 };
 
 } // namespace astra2d

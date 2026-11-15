@@ -27,7 +27,7 @@ the game makes. The game's own rules (movement tuning, enemies, levels) are in t
 
 <div class="astra-summary"><b>In short</b>
 <ul>
-<li>2,308 lines of game code on top of the engine, 18 % of the engine's size (@ref evaluation "E5"); it names 54 engine types and functions from all eight modules and calls 81 engine member functions.</li>
+<li>2,344 lines of game code on top of the engine, 18 % of the engine's size (@ref evaluation "E5"); it names 54 engine types and functions from all eight modules and calls 81 engine member functions.</li>
 <li>The game is an <code>Application</code>, its objects are entities in a <code>Scene</code>, its logic is Scene systems, and it reacts to physics through signals.</li>
 <li>The parts without OpenGL (level loading, movement rules) are unit-tested.</li>
 </ul></div>
@@ -37,7 +37,7 @@ the game makes. The game's own rules (movement tuning, enemies, levels) are in t
 | File | Lines | What |
 |---|---|---|
 | `main.cpp`, `game.hpp` | 79 | Entry point: reads the level number, runs the game |
-| `game.cpp` | 1,823 | The `Application`: entities, systems, physics events, camera, drawing, HUD, sound |
+| `game.cpp` | 1,876 | The `Application`: entities, systems, physics events, camera, drawing, HUD, sound |
 | `level.hpp/.cpp` | 568 | Levels as data: text maps and Tiled maps into tile grids and spawn points |
 | `controller.hpp/.cpp` | 136 | Movement rules: acceleration, jump, coyote time, jump buffering |
 | `looks.hpp` | 151 | Each planet's sky and parallax layers, as plain data |
@@ -142,11 +142,12 @@ collider.mask = player.dropTime > 0.0F ? astra2d::withoutGroups(kPlayerMask, kPl
                                        : kPlayerMask;
 ```
 
-**Events** reach the game through signals, so the systems never compare positions to find hits:
+**Events** reach the game through signals, so the systems never search for hits themselves:
 
 ```cpp
 m_physics.onCollisionBegin().connect([this](const astra2d::CollisionEvent& e) {
-    // the contact normal tells a stomp (from above) from a hit
+    // an enemy: a stomp if the player was falling and its feet are no deeper in the enemy
+    // than one step of the fall, otherwise a hit
 });
 m_physics.onTriggerEnter().connect([this](const astra2d::TriggerContact& c) {
     // coins, hearts, springs, checkpoints, the rocket, spikes and lava are triggers
@@ -189,8 +190,9 @@ data: the same @ref astra2d::TileLayer and @ref astra2d::TileGrid types, filled 
 
 ## Drawing (renderer, assets)
 
-An @ref astra2d::AssetCache loads every texture, sound and font once, and `reloadChanged()` twice
-a second shows an edited texture while the game runs. The drawing functions are marked with
+An @ref astra2d::AssetCache loads every texture once, and `reloadChanged()` twice a second shows
+an edited texture while the game runs; sounds are kept by the `AudioEngine`, and the font is loaded
+once by the game itself (`Font::fromFile`). The drawing functions are marked with
 `ASTRA_PROFILE_SCOPE`, so the F1 overlay's profiler shows how long the sky, the world and the HUD
 take next to the engine's own scopes. All sprites come from
 @ref astra2d::SpriteSheet frames, and each frame has a 1-texel extruded border so neighbours never

@@ -11,7 +11,7 @@ unit-tested. @ref astra2d::PhysicsSystem connects it to a @ref astra2d::Scene.
 <ul>
 <li>Games add `Collider` and `RigidBody` components and a `PhysicsSystem`; tools can use `PhysicsWorld` directly.</li>
 <li>A step runs broad phase → narrow phase (SAT, contact manifolds) → sequential impulse solver → sleeping.</li>
-<li>Platformer features: one-way platforms, tile maps without ghost edges, bullets that do not tunnel, ray casts.</li>
+<li>Platformer features: one-way platforms, tile maps without ghost edges, bullets that do not tunnel (circles and non-rotating boxes), ray casts.</li>
 <li>Deterministic: the same inputs give bit-identical results, whichever broad phase is used.</li>
 </ul></div>
 
@@ -265,10 +265,16 @@ on one side of a thin wall in one step and on the other side in the next, withou
 it: **tunnelling**. A body marked `bullet` uses **speculative contacts**: its broad phase box is
 swept along its motion, and the narrow phase reports points up to the distance it moves in the step,
 with a positive separation. The solver lets such a point close only that gap (vn ≥ −separation/dt),
-so the bullet stops exactly at the surface. It is cheap (no time-of-impact search) and works
-against every shape type. The cost: a fast body passing very close to a corner can be slowed by
-it. So it is opt-in, for projectiles. A test shoots a ball at 300 m/s at a 10 cm wall: without
-`bullet` it passes through, with it, it stops.
+so the bullet stops exactly at the surface. It is cheap (no time-of-impact search), and it is
+exact for circles and for boxes that do not rotate (`fixedRotation`) against walls that are not
+rotated: tests shoot a ball at 300 m/s at a 10 cm wall (without `bullet` it passes through, with it
+it stops) and a box at it diagonally. Its limit: the contact is predicted from the shapes' current
+poses, so a rotating box, or a rotated wall, can be missed at a glancing angle, when the face it
+will hit is not the one the narrow phase picks now. A review that fired 3,000 random shots per
+case found no misses for circles and few for non-rotating boxes, but a few percent for rotating
+boxes and rotated walls; a time-of-impact search along the motion (as in Box2D) would close that
+gap. The other cost: a fast body passing very close to a corner can be slowed by it. So it is
+opt-in, for projectiles.
 
 ## Determinism
 
@@ -304,7 +310,7 @@ systems added after it see the results.
   platform, a trigger zone; switch broad phases and see their cost; debug drawing of bounding
   boxes, contact points, normals and velocities.
 - `examples/platformer`: a platformer with tile maps, one-way planks the player can drop through
-  (collision groups), stomping enemies by the contact normal, hazards as triggers, ground detection
+  (collision groups), stomping enemies (falling, feet at their top), hazards as triggers, ground detection
   and ledge detection with ray casts (see @ref platformer_guide).
 - `examples/coin_collector`: a game without gravity; coins are triggers, spikes bounce off walls
   and the player by themselves, hits are collision events.

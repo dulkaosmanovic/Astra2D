@@ -32,8 +32,8 @@ void ParticleEmitter::emit(glm::vec2 position, int count)
         const float angle = baseAngle + random(-halfSpread, halfSpread);
         const float speed = s.speed * random(1.0F - speedRange, 1.0F + speedRange);
         m_particles.push_back(
-            {.position =
-                 position + glm::vec2{random(-s.area.x, s.area.x), random(-s.area.y, s.area.y)},
+            {.position = position + glm::vec2{random(-std::abs(s.area.x), std::abs(s.area.x)),
+                                              random(-std::abs(s.area.y), std::abs(s.area.y))},
              .velocity = speed * glm::vec2{std::cos(angle), std::sin(angle)},
              .lifetime = std::max(s.lifetime * random(1.0F - lifeRange, 1.0F + lifeRange), 1e-4F),
              // Upright unless they spin (pixel art stays aligned); spinning ones start anywhere.

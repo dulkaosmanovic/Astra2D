@@ -1,8 +1,8 @@
 #include "astra2d/renderer/tile_layer.hpp"
 
-#include "astra2d/core/assert.hpp"
-
 #include <cstddef>
+#include <format>
+#include <stdexcept>
 
 namespace astra2d {
 
@@ -18,7 +18,12 @@ int TileLayer::at(int x, int y) const
 
 void TileLayer::set(int x, int y, int frame)
 {
-    ASTRA_ASSERT(x >= 0 && y >= 0 && x < width && y < height, "tile outside the layer");
+    // Checked in every build: outside the layer the write would land in another row or past the
+    // end of the frames.
+    if (x < 0 || y < 0 || x >= width || y >= height) {
+        throw std::out_of_range(
+            std::format("Tile ({}, {}) is outside the {}x{} layer", x, y, width, height));
+    }
     frames.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), kEmpty);
     frames[(static_cast<std::size_t>(y) * static_cast<std::size_t>(width)) +
            static_cast<std::size_t>(x)] = frame;
