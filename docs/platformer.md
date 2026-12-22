@@ -3,8 +3,9 @@
 [TOC]
 
 `examples/platformer` is the showcase of Astra2D: a complete platformer written only against the
-public API in `include/astra2d/`. An astronaut crosses four planets back to Earth, one level each.
-The levels come from a text map and from Tiled maps. The player meets enemies, moving platforms,
+public API in `include/astra2d/`. A stranded space explorer escapes four planets, one level
+each, and reaches the escape pod at the end of every level. The levels come from a text map and
+from Tiled maps. The player meets enemies, moving platforms,
 hazards and checkpoints. Rendering, input, the ECS, physics, level loading and audio all come from
 the engine.
 
@@ -12,12 +13,12 @@ This page is about **how the engine is used to build it**: which module does wha
 the game makes. The game's own rules (movement tuning, enemies, levels) are in the commented source.
 
 <div class="astra-figures">
-<div class="astra-figure"><img src="platformer_level1.png" alt="Planet Verda: a jump to the coins"/><span>Planet Verda: a Scene with sprites, parallax layers and a tile map</span></div>
+<div class="astra-figure"><img src="platformer_level1.png" alt="Planet Neon: a jump to the orbs"/><span>Planet Neon: a Scene with sprites, parallax layers and an autotiled tile map</span></div>
 <div class="astra-figure"><img src="platformer_debug.png" alt="The same jump with the physics debug view"/><span>The same moment with the physics debug view (F3)</span></div>
 <div class="astra-figure"><img src="platformer_level2.png" alt="The Crystal Moon, a Tiled map"/><span>The Crystal Moon, loaded from a Tiled map</span></div>
-<div class="astra-figure"><img src="platformer_level3.png" alt="Nimbus: one-way clouds"/><span>Nimbus: one-way tiles and a moving one-way body</span></div>
+<div class="astra-figure"><img src="platformer_level3.png" alt="Nimbus: one-way hover pads"/><span>Nimbus: one-way tiles and a moving one-way body</span></div>
 <div class="astra-figure"><img src="platformer_level4.png" alt="Pyros: hazards as triggers"/><span>Pyros: lava and spikes are physics triggers</span></div>
-<div class="astra-figure"><img src="platformer_ending.png" alt="The ending on Earth"/><span>The ending: sprites drawn in screen space, rotated along a curve</span></div>
+<div class="astra-figure"><img src="platformer_ending.png" alt="The ending"/><span>The ending: tiles and sprites drawn in screen space</span></div>
 </div>
 
 ```bash
@@ -87,7 +88,7 @@ Every game object is an entity in a @ref astra2d::Scene. It combines the engine'
 (`Transform`, `SpriteRenderer`, `Animator`, `RigidBody`, `Collider`, `TilemapCollider`,
 `Interpolated`) with the game's own, which are plain structs: `Player`, `Enemy`, `Walker`,
 `Coin`, `Spring`, `Checkpoint` and others. An enemy type is a combination of components. A crawler
-is `Enemy` + `Walker`; a bat is `Enemy` + `Flyer` on a kinematic body.
+is `Enemy` + `Walker` (the alien); a flyer (a floating rock) is `Enemy` + `Flyer` on a kinematic body.
 
 ```cpp
 const Entity crawler = m_scene.createEntity("crawler", position);
@@ -127,7 +128,7 @@ A @ref astra2d::PhysicsSystem connects the Scene to the physics world: an entity
 
 - **dynamic**: the player and walking enemies. The controller sets the player's velocity directly
   (`fixedRotation`, no friction), and the solver keeps it out of walls and floors;
-- **kinematic**: bats and moving platforms, which move only by the velocity the game gives them
+- **kinematic**: floating rocks and moving platforms, which move only by the velocity the game gives them
   and push dynamic bodies;
 - **static**: the level, as two `TilemapCollider`s: one for solid tiles and one for one-way tiles.
 
@@ -150,7 +151,7 @@ m_physics.onCollisionBegin().connect([this](const astra2d::CollisionEvent& e) {
     // than one step of the fall, otherwise a hit
 });
 m_physics.onTriggerEnter().connect([this](const astra2d::TriggerContact& c) {
-    // coins, hearts, springs, checkpoints, the rocket, spikes and lava are triggers
+    // gems, lives, jump pads, checkpoints, the escape pod, spikes and lava are triggers
 });
 ```
 
@@ -198,15 +199,16 @@ take next to the engine's own scopes. All sprites come from
 @ref astra2d::SpriteSheet frames, and each frame has a 1-texel extruded border so neighbours never
 bleed in. A frame is drawn every frame in this order:
 
-1. **The sky** in screen space: a gradient of quads, then textures tiled over the whole view with
-   `drawTiled()` (a nebula and stars).
-2. **Parallax layers**: each strip is drawn with a camera from
-   `m_camera.withParallax({0.35F, 0.45F})`, so far layers move slower than the world.
-3. **Tiles and sprites**: `drawTileLayer()` for the decoration and the ground, which draws only the
-   tiles the camera sees; the rocket's exhaust smoke, a @ref astra2d::ParticleEmitter; then
+1. **The sky** in screen space: a gradient of quads.
+2. **Parallax layers**: up to three per planet (looks.hpp), each tiled with `drawTiled()` over
+   the whole view or as a strip, and drawn with a camera from
+   `m_camera.withParallax({0.5F, 0.55F})`, so far layers move slower than the world.
+3. **Tiles and sprites**: the decoration, props bigger than a tile drawn as sprites standing on
+   their cells; `drawTileLayer()` for the ground, from the planet's own tile sheet, which draws
+   only the tiles the camera sees; the escape pod's exhaust smoke, a @ref astra2d::ParticleEmitter; then
    `m_scene.render(m_renderer, alpha)`, which draws every `SpriteRenderer` by layer at its
    interpolated position. Things made of several sprites use the **scene hierarchy**: a moving
-   platform's three tiles and the rocket's nose and exhaust are children, so the game moves only
+   platform's three tiles and the pod's exhaust are children, so the game moves only
    the parent:
 
    ```cpp
@@ -214,7 +216,7 @@ bleed in. A frame is drawn every frame in this order:
    m_scene.setParent(tile, platform); // drawn where the platform is, interpolated with it
    ```
 4. **The HUD** in screen space: shadowed text with the vendored pixel font (a
-   @ref astra2d::TextStyle with `anchor` and `shadowOffset`), sprites for hearts and coins, and
+   @ref astra2d::TextStyle with `anchor` and `shadowOffset`), sprites for lives and gems, and
    pixel-art panels and keycaps built from plain quads. Everything is sized in whole "HUD
    pixels", a scale picked from the window size, so it stays crisp at any resolution.
 
@@ -235,7 +237,7 @@ An @ref astra2d::AudioEngine plays the effects and the music loop; `pitchVariati
 sounds from getting tiring, and mute is one call:
 
 ```cpp
-m_audio.playMusic(*m_sounds.music, 0.45F);
+m_audio.playMusic(m_audio.sound(currentLook().music), 0.45F); // each planet's own
 m_audio.play(*m_sounds.coin, {.volume = 0.45F, .pitchVariation = 0.06F});
 m_audio.setMuted(!m_audio.muted());
 ```
@@ -248,9 +250,30 @@ F2 logs @ref astra2d::FrameStats, with FPS, frame times and the renderer's draw 
 
 ## Assets
 
-All art, sound and the Tiled levels are original (CC0) and made by
-`scripts/generate_platformer_assets.py`, using only the Python standard library. The Tiled maps can
-be opened and edited in Tiled after that. The font is Press Start 2P (SIL Open Font License).
+The pictures, sounds and music are human-made and free to use (CC0), from these packs, kept with
+their licence files in `examples/assets/third_party/`. The pictures are all by one artist, so the
+four planets share one pixel density and style:
+
+| Pack | Author | Used for |
+|---|---|---|
+| [Super Grotto Escape](https://ansimuz.itch.io/super-grotto-escape-pack) | Ansimuz | the explorer, slime, fly-eye and lizard, the escape pod, the Crystal Moon's ruins and caves, its music |
+| [Warped Caves](https://ansimuz.itch.io/warped-caves) | Ansimuz | Nimbus' caves, and Pyros' (the same caves recoloured to fire), energy orbs, hover platforms, effects, Pyros' music |
+| [Warped City](https://ansimuz.itch.io/warped-city) | Ansimuz | Planet Neon's buildings, skyline and props |
+| [Space Background](https://ansimuz.itch.io/space-background) | Ansimuz | the ending's starfield |
+| [Digital Audio](https://kenney.nl/assets/digital-audio), [Impact Sounds](https://kenney.nl/assets/impact-sounds), [Music Jingles](https://kenney.nl/assets/music-jingles) | Kenney | sound effects and the win and game-over jingles |
+| [33 Free Chiptune Loops](https://hyperpixel.itch.io/33-free-chiptune-loops) | hyperpixel | the music of Neon and Nimbus: three loops played one after another |
+
+`scripts/build_runner_assets.py` cuts the pictures into the sprite sheets the game loads (written
+to `examples/assets/runner/`) and converts the sounds to WAV. It only rearranges the artists'
+pixels, with two exceptions: Pyros is Warped Caves with its hues turned to reds and oranges, and
+each planet's rock is put together from 8x8 corners of the pack's rock tiles as 16x16 tiles for
+every combination of neighbours.
+At load time `autotile()` (level.cpp) picks, for every solid cell, the tile that shows an edge
+on each side where nothing solid is next to it. The font is Press Start 2P (SIL Open Font License).
+
+The levels' Tiled maps are made by `scripts/generate_platformer_assets.py` from ASCII art and can
+be edited in Tiled. That script also draws an earlier, procedurally generated version of all the
+art (in `examples/assets/textures/` and `sounds/`), which the game no longer uses.
 
 <div class="astra-pager">
 <span class="astra-pager-prev">← @ref debug_guide "Debug tools"</span>
