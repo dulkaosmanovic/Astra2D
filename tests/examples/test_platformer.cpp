@@ -80,6 +80,24 @@ TEST(PlatformerLevelTests, ParsesATextLevel)
     EXPECT_EQ(level.count(ThingKind::Goal), 1);
 }
 
+TEST(PlatformerLevelTests, AutotileShowsTheRockEdgesWhereNothingSolidIsNext)
+{
+    // A floating block of two rows and a ground row; the level's edges count as solid.
+    Level level = platformer::parseTextLevel("map:\n.P....F\n..###..\n..###..\n.......\n######.\n");
+    platformer::autotile(level);
+    constexpr int kN = 1;
+    constexpr int kE = 2;
+    constexpr int kS = 4;
+    constexpr int kW = 8;
+    const auto rock = [](int mask) { return tile::kRockSides + mask; };
+    EXPECT_EQ(level.ground.at(2, 3), rock(kE + kS));      // the block's top-left corner
+    EXPECT_EQ(level.ground.at(3, 3), rock(kE + kS + kW)); // its top edge
+    EXPECT_EQ(level.ground.at(4, 2), rock(kN + kW));      // its bottom-right corner
+    EXPECT_EQ(level.ground.at(0, 0), rock(kE + kS + kW)); // ground: the level's edge is solid
+    EXPECT_EQ(level.ground.at(5, 0), rock(kS + kW));      // the ground's right end
+    EXPECT_EQ(level.ground.at(6, 0), tile::kNone);        // not solid: untouched
+}
+
 TEST(PlatformerLevelTests, IceBasaltAndMossGetATopAndCollide)
 {
     const Level level = platformer::parseTextLevel("map:\nP.adqF\nIIRRNN\nIIRRNN\n");

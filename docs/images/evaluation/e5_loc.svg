@@ -21,11 +21,11 @@ text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 <path class="f1" d="M190 71 h406.0 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 h-406.0 Z"/>
 <text class="ink" x="606.0" y="82" font-size="12">12,710</text>
 <text class="ink2" x="182" y="104" font-size="12" text-anchor="end">tests</text>
-<path class="f1" d="M190 93 h206.4 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 h-206.4 Z"/>
-<text class="ink" x="406.4" y="104" font-size="12">6,521</text>
+<path class="f1" d="M190 93 h206.9 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 h-206.9 Z"/>
+<text class="ink" x="406.9" y="104" font-size="12">6,537</text>
 <text class="ink2" x="182" y="126" font-size="12" text-anchor="end">platformer</text>
-<path class="f1" d="M190 115 h71.6 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 h-71.6 Z"/>
-<text class="ink" x="271.6" y="126" font-size="12">2,344</text>
+<path class="f1" d="M190 115 h67.7 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 h-67.7 Z"/>
+<text class="ink" x="267.7" y="126" font-size="12">2,223</text>
 <text class="ink2" x="182" y="148" font-size="12" text-anchor="end">physics_playground</text>
 <path class="f1" d="M190 137 h14.4 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 h-14.4 Z"/>
 <text class="ink" x="214.4" y="148" font-size="12">570</text>
