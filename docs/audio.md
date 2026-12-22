@@ -71,7 +71,8 @@ bus and WAV decoding, all without sound hardware, also under Valgrind.
 ## Example
 
 `examples/platformer` plays a jump, coin, stomp, hurt, checkpoint, win and game-over sound and a
-music loop, all made by `scripts/generate_platformer_assets.py`; `M` mutes. Each effect is played
+music loop: Kenney's CC0 sound effects and hyperpixel's CC0 chiptune loops, converted to WAV by
+`scripts/build_runner_assets.py`; `M` mutes. Each effect is played
 with a slightly random pitch, so repeated sounds do not get tiring. See @ref platformer_guide.
 
 <div class="astra-pager">

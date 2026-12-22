@@ -4,6 +4,8 @@
 #include <glm/geometric.hpp>
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 using astra2d::ParticleEmitter;
 
 TEST(ParticleTests, BurstStartsAtThePointAndMovesAtTheSpeed)
@@ -25,6 +27,18 @@ TEST(ParticleTests, DirectionAndSpreadLimitTheStartVelocity)
     for (const auto& p : emitter.particles()) {
         // Within 0.25 rad of +x.
         EXPECT_GE(p.velocity.x, (10.0F * std::cos(0.25F)) - 1e-3F);
+    }
+}
+
+TEST(ParticleTests, ANegativeAreaIsTheSameAsAPositiveOne)
+{
+    // The area is a half size; a negative one used to be passed to the random distribution as
+    // a reversed range, which is undefined.
+    ParticleEmitter emitter({.speed = 0.0F, .area = {-4.0F, -2.0F}});
+    emitter.emit({10.0F, 20.0F}, 200);
+    for (const auto& p : emitter.particles()) {
+        EXPECT_LE(std::abs(p.position.x - 10.0F), 4.0F);
+        EXPECT_LE(std::abs(p.position.y - 20.0F), 2.0F);
     }
 }
 

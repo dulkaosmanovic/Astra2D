@@ -62,9 +62,10 @@ struct BodyDef {
     float linearDamping = 0.0F;        ///< Fraction of velocity lost per second (air drag).
     float angularDamping = 0.0F;       ///< Fraction of angular velocity lost per second.
     bool fixedRotation = false;        ///< Never rotates (e.g. a platformer character).
-    /// Continuous collision: never tunnels through other shapes, however fast (see the physics
-    /// guide). Costs a little more and can catch on corners it passes closely, so use it for fast
-    /// projectiles only.
+    /// Continuous collision: a fast circle, or a box that keeps its rotation, does not tunnel
+    /// through walls, however fast. A rotating box or a rotated wall can still be missed at a
+    /// glancing angle (see the physics guide). Costs a little more and can catch on corners it
+    /// passes closely, so use it for fast projectiles only.
     bool bullet = false;
     bool allowSleep = true; ///< May fall asleep when at rest.
     bool awake = true;      ///< Start awake.

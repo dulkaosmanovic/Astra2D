@@ -6,9 +6,11 @@
 
 #include <astra2d/scene/tiled_map.hpp>
 
+#include <astra2d/physics/world.hpp>
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <stdexcept>
@@ -76,6 +78,24 @@ TEST(PlatformerLevelTests, ParsesATextLevel)
     EXPECT_EQ(level.count(ThingKind::Coin), 1);
     EXPECT_EQ(level.count(ThingKind::Crawler), 1);
     EXPECT_EQ(level.count(ThingKind::Goal), 1);
+}
+
+TEST(PlatformerLevelTests, AutotileShowsTheRockEdgesWhereNothingSolidIsNext)
+{
+    // A floating block of two rows and a ground row; the level's edges count as solid.
+    Level level = platformer::parseTextLevel("map:\n.P....F\n..###..\n..###..\n.......\n######.\n");
+    platformer::autotile(level);
+    constexpr int kN = 1;
+    constexpr int kE = 2;
+    constexpr int kS = 4;
+    constexpr int kW = 8;
+    const auto rock = [](int mask) { return tile::kRockSides + mask; };
+    EXPECT_EQ(level.ground.at(2, 3), rock(kE + kS));      // the block's top-left corner
+    EXPECT_EQ(level.ground.at(3, 3), rock(kE + kS + kW)); // its top edge
+    EXPECT_EQ(level.ground.at(4, 2), rock(kN + kW));      // its bottom-right corner
+    EXPECT_EQ(level.ground.at(0, 0), rock(kE + kS + kW)); // ground: the level's edge is solid
+    EXPECT_EQ(level.ground.at(5, 0), rock(kS + kW));      // the ground's right end
+    EXPECT_EQ(level.ground.at(6, 0), tile::kNone);        // not solid: untouched
 }
 
 TEST(PlatformerLevelTests, IceBasaltAndMossGetATopAndCollide)
@@ -356,16 +376,42 @@ TEST(PlatformerControllerTests, VerticalVelocityJumpCutAndTerminalSpeed)
     EXPECT_EQ(platformer::approach(0.0F, -5.0F, 2.0F), -2.0F);
 }
 
-TEST(PlatformerControllerTests, JumpReachesFourTilesButNotFive)
+TEST(PlatformerControllerTests, FullJumpClimbsThreeTilesAndClearsAThreeTileGap)
 {
     // The level design relies on it: platforms are at most 3 tiles above the ground, gaps at most
-    // 3 tiles wide. Rising uses the normal gravity (gravityScale 1 while moving up).
+    // 3 tiles wide. Simulated as the game runs it: the physics at 60 steps per second with the
+    // game's gravity and the player's box, and before every step the controller's vertical rule
+    // (jump held) and gravity scale, while running right at full speed.
     const MoveTuning t;
-    constexpr float kGravity = 1200.0F;
-    const float apex = t.jumpSpeed * t.jumpSpeed / (2.0F * kGravity);
-    EXPECT_GT(apex, 3.5F * platformer::kTileSize);
-    EXPECT_LT(apex, 5.0F * platformer::kTileSize);
-    const float airTime =
-        (t.jumpSpeed / kGravity) + std::sqrt(2.0F * apex / (kGravity * t.fallGravityScale));
-    EXPECT_GT(airTime * t.runSpeed, 4.0F * platformer::kTileSize); // clears a 3-tile gap
+    constexpr float kDt = 1.0F / 60.0F;
+    constexpr float kTile = platformer::kTileSize;
+    astra2d::PhysicsWorld world({.gravity = {0.0F, -1200.0F}, .lengthUnitsPerMeter = kTile});
+    const astra2d::BodyId ground =
+        world.createBody({.type = astra2d::BodyType::Static, .position = {0.0F, -8.0F}});
+    world.addShape(ground, astra2d::ShapeDef::makeBox({400.0F, 8.0F}));
+    const astra2d::BodyId player =
+        world.createBody({.position = {0.0F, 9.0F}, .fixedRotation = true});
+    astra2d::ShapeDef box = astra2d::ShapeDef::makeBox({6.0F, 9.0F});
+    box.friction = 0.0F;
+    world.addShape(player, box);
+    world.step(kDt); // settle on the ground
+
+    float apex = 0.0F;
+    const float takeOffX = world.position(player).x;
+    float landingX = takeOffX;
+    for (int step = 0; step < 120; ++step) {
+        const float vy = platformer::verticalVelocity(world.velocity(player).y, step == 0, true, t);
+        world.setVelocity(player, {t.runSpeed, vy});
+        world.setGravityScale(player, vy < 0.0F ? t.fallGravityScale : 1.0F);
+        world.step(kDt);
+        const float feet = world.position(player).y - 9.0F;
+        apex = std::max(apex, feet);
+        if (step > 0 && feet < 0.5F) { // back on the ground
+            landingX = world.position(player).x;
+            break;
+        }
+    }
+    EXPECT_GT(apex, 3.0F * kTile); // onto a platform 3 tiles up
+    EXPECT_LT(apex, 5.0F * kTile);
+    EXPECT_GT(landingX - takeOffX, 4.0F * kTile); // over a 3-tile gap, with a tile to spare
 }

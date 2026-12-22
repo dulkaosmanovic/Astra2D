@@ -76,7 +76,7 @@ TEST(EntityInspectorTests, DestroyedSelectionIsCleared)
 
 // Every built-in widget once, with the hierarchy, a filter and several frames: ImGui's assertions
 // (unbalanced IDs, Begin/End, tables) would abort the test.
-TEST(EntityInspectorTests, DrawsEveryBuiltInComponent)
+TEST(EntityInspectorTests, DrawsEveryBuiltInComponentWithoutAnImGuiError)
 {
     using namespace astra2d;
     Scene scene;

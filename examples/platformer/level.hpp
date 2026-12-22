@@ -60,6 +60,9 @@ inline constexpr int kBellFlower = 33;
 inline constexpr int kCharredTree = 34;
 inline constexpr int kAshGrass = 35;
 inline constexpr int kMagmaBoulder = 36;
+/// The rock seen from its four sides: kRockSides + N + 2E + 4S + 8W for the solid neighbours, so
+/// its edge is drawn only where nothing solid is next to it (see autotile()).
+inline constexpr int kRockSides = 40;
 } // namespace tile
 
 /// Something that starts somewhere in the level.
@@ -128,6 +131,11 @@ struct Level {
 /// @throws std::runtime_error as parseTextLevel(), or if a layer is missing or the tiles are not
 ///         16x16.
 [[nodiscard]] Level levelFromTiled(const astra2d::TiledMap& map);
+
+/// Draws every solid cell as rock that shows an edge on each side where its neighbour is not
+/// solid: frame tile::kRockSides + mask (1 north, 2 east, 4 south, 8 west for a solid
+/// neighbour). Cells outside the level count as solid, so the ground runs on past its edges.
+void autotile(Level& level);
 
 /// Loads a .txt text map or a .tmj / .json Tiled map.
 /// @throws std::runtime_error if the file cannot be read or is not a valid level.

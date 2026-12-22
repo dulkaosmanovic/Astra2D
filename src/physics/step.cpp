@@ -53,7 +53,7 @@ Manifold flipped(Manifold manifold)
 
 // The narrow phase: picks the collision function for the two shape types.
 Manifold collide(const ShapeDef& a, const Pose& poseA, const ShapeDef& b, const Pose& poseB,
-                 float margin)
+                 float margin, float lengthUnitsPerMeter)
 {
     const bool circleA = a.type == ShapeType::Circle;
     const bool circleB = b.type == ShapeType::Circle;
@@ -79,7 +79,8 @@ Manifold collide(const ShapeDef& a, const Pose& poseA, const ShapeDef& b, const 
     if (circleA) {
         return flipped(collidePolygonCircle(b.polygon, poseB, a.circle, poseA, margin, b.edgeMask));
     }
-    return collidePolygons(a.polygon, poseA, b.polygon, poseB, margin, a.edgeMask, b.edgeMask);
+    return collidePolygons(a.polygon, poseA, b.polygon, poseB, margin, a.edgeMask, b.edgeMask,
+                           lengthUnitsPerMeter);
 }
 
 // Union-find over body indices, for islands of touching bodies.
@@ -153,7 +154,8 @@ void PhysicsWorld::Impl::findPairs(float dt)
             const glm::vec2 motion = b.velocity * dt;
             box = box.merged({.min = box.min + motion, .max = box.max + motion});
         }
-        proxies.push_back({.aabb = box, .id = i, .movable = b.isDynamic()});
+        // Kinematic bodies count as movable: they still enter static triggers.
+        proxies.push_back({.aabb = box, .id = i, .movable = b.type != BodyType::Static});
     }
     broadPhase.setType(settings.broadPhase);
     broadPhase.setCellSize(settings.gridCellSize);
@@ -169,7 +171,17 @@ void PhysicsWorld::Impl::findPairs(float dt)
         if ((a.def.category & b.def.mask) == 0 || (b.def.category & a.def.mask) == 0) {
             return true;
         }
-        return !bodies[a.body].isDynamic() && !bodies[b.body].isDynamic();
+        const Body& bodyA = bodies[a.body];
+        const Body& bodyB = bodies[b.body];
+        if (bodyA.isDynamic() || bodyB.isDynamic()) {
+            return false;
+        }
+        // Static and kinematic bodies never collide, but a kinematic one (a moving platform)
+        // still enters triggers.
+        const bool trigger = a.def.isTrigger || b.def.isTrigger;
+        const bool kinematic =
+            bodyA.type == BodyType::Kinematic || bodyB.type == BodyType::Kinematic;
+        return !(trigger && kinematic);
     });
     // Sorted by key: the contacts come out in the same order whatever broad phase found them,
     // which keeps the simulation deterministic, and they can be merged with the last step's list.
@@ -233,7 +245,7 @@ void PhysicsWorld::Impl::updateContact(Contact& contact, bool existed, float dt)
     }
     Manifold manifold =
         collide(shapes[contact.shapeA].def, bodyA.pose(), shapes[contact.shapeB].def, bodyB.pose(),
-                contactMargin(contact, dt));
+                contactMargin(contact, dt), scale());
     if (contact.trigger) {
         updateTrigger(contact, manifold);
         return;
@@ -299,8 +311,11 @@ void PhysicsWorld::Impl::decideOneWay(Contact& contact, const Manifold& manifold
     const float slop = settings.linearSlop * scale();
     const float depth = -manifold.minSeparation();
     if (contact.oneWay == OneWayState::Undecided) {
-        // A shape falling onto the top sinks in at most as far as it fell in the last step.
-        const float maxDepth = slop + (std::max(-rising, 0.0F) * dt);
+        // A shape falling onto the top sinks in at most as far as it fell in the last step. That
+        // is its motion in the last step, not its velocity now: a game that caps the fall speed
+        // between steps leaves a velocity smaller than the one the body moved with.
+        const float fell = glm::dot(platform.lastMotion - other.lastMotion, up);
+        const float maxDepth = slop + std::max({fell, -rising * dt, 0.0F});
         contact.oneWay = fromAbove && depth <= maxDepth && rising <= slop / dt
                              ? OneWayState::Enabled
                              : OneWayState::Disabled;

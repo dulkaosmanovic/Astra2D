@@ -11,7 +11,7 @@ unit-tested. @ref astra2d::PhysicsSystem connects it to a @ref astra2d::Scene.
 <ul>
 <li>Games add `Collider` and `RigidBody` components and a `PhysicsSystem`; tools can use `PhysicsWorld` directly.</li>
 <li>A step runs broad phase → narrow phase (SAT, contact manifolds) → sequential impulse solver → sleeping.</li>
-<li>Platformer features: one-way platforms, tile maps without ghost edges, bullets that do not tunnel, ray casts.</li>
+<li>Platformer features: one-way platforms, tile maps without ghost edges, bullets that do not tunnel (circles and non-rotating boxes), ray casts.</li>
 <li>Deterministic: the same inputs give bit-identical results, whichever broad phase is used.</li>
 </ul></div>
 
@@ -103,7 +103,7 @@ polygon code.
 ## Broad phase (E3)
 
 Testing every pair of n shapes costs n(n−1)/2 narrow phase tests: 12.5 million for 5000 bodies,
-although only a few hundred pairs touch. The broad phase finds the candidate pairs cheaply with
+although in the E3 scene only about 80 of them touch. The broad phase finds the candidate pairs cheaply with
 bounding boxes. Three methods are implemented, selected with `PhysicsSettings::broadPhase`:
 
 | Method | Idea | Cost |
@@ -122,12 +122,12 @@ without gravity (release build, Ryzen 5 3500U, mean step time):
 
 | Bodies | Brute force | Sort and sweep | Uniform grid | Box tests: brute / SAP / grid |
 |---:|---:|---:|---:|---|
-| 100 | 0.049 ms | 0.026 ms | 0.032 ms | 5,350 / 611 / 154 |
-| 1,000 | 2.72 ms | 0.20 ms | 0.16 ms | 503,500 / 15,523 / 1,403 |
-| 5,000 | 62.4 ms | 1.57 ms | 0.92 ms | 12,517,500 / 160,676 / 6,851 |
+| 100 | 0.062 ms | 0.029 ms | 0.029 ms | 5,350 / 611 / 154 |
+| 1,000 | 4.07 ms | 0.31 ms | 0.25 ms | 503,500 / 15,523 / 1,403 |
+| 5,000 | 93.9 ms | 2.36 ms | 1.41 ms | 12,517,500 / 160,676 / 6,851 |
 
-With 100 bodies the broad phase does not matter; at 5000, brute force alone takes four frames
-while the grid needs 1 ms for the whole step. Run `scripts/bench_physics.sh` for the full
+With 100 bodies the broad phase does not matter; at 5000, brute force alone takes more than five
+frames while the grid needs 1.4 ms for the whole step. Run `scripts/bench_physics.sh` for the full
 experiment (several runs, CSV in `benchmarks/results/`).
 
 ## The solver
@@ -159,8 +159,8 @@ it.
 **Block solver.** A box lying flat has two contact points. Solving them one after the other makes
 the order show: the first point pushes the box up a little and tilts it, and a tall stack slowly
 leans. The two normal impulses are therefore solved together as a 2×2 linear complementarity
-problem (both push, one pushes, none), as in Box2D. A tower of 20 boxes stays perfectly upright
-(below), where the sequential version drifted 3 cm in 10 s with 10 boxes.
+problem (both push, one pushes, none), as in Box2D. A perfectly aligned tower of 20 boxes stays
+upright (below); how tall a tower stacked less carefully can be depends on the iterations.
 
 ### Restitution
 
@@ -168,8 +168,7 @@ Bounciness e (the larger of the two shapes') is applied after the velocity itera
 approached faster than `restitutionThreshold` get a separating velocity of e times their approach
 speed. Below the threshold nothing bounces, so resting bodies do not jitter. The approach speed is
 taken *before* gravity is added in the step, and a bouncing contact is not also pushed out by the
-position correction: either would add energy on every bounce (a first version gained 18% in five
-bounces).
+position correction: either would add energy on every bounce.
 
 ### Removing overlap: split impulses
 
@@ -182,7 +181,8 @@ from step to step instead of flickering.
 
 ### Stability (E4)
 
-`benchmarks/physics_benchmark stack` and `bounce` (10 simulated seconds, no sleeping):
+`benchmarks/physics_benchmark stack` and `bounce` (10 simulated seconds, no sleeping), perfectly
+aligned towers:
 
 | Tower | Sideways drift | Top box below its start | Largest tilt |
 |---:|---:|---:|---:|
@@ -191,8 +191,11 @@ from step to step instead of flickering.
 | 20 boxes | 0 | 0.064 | 0 |
 
 The vertical error is the allowed overlap of every contact added up (and the bottom boxes carrying
-the most weight overlap most). A ball dropped from 5 m with restitution 1 keeps its energy within
-±2% over 10 s; with restitution 0 it stops at the first impact. @ref evaluation discusses both.
+the most weight overlap most). Aligned towers are the best case: with every box moved sideways by
+up to 5 cm, the default 8 velocity iterations hold towers of about 10 boxes, and 20 boxes need 20
+iterations (`PhysicsSettings::velocityIterations`). A ball dropped from 5 m with restitution 1
+bounces back to 99.94 % of its height every time; with restitution 0 it stops at the first impact.
+@ref evaluation discusses both.
 
 ## Body types, sleeping, events
 
@@ -238,7 +241,10 @@ character jumping up through a platform passes it entirely, then lands on it. A 
 through starts colliding when it falls again with its bottom in the platform's upper half: a jump
 that only just reaches the top still lands on it instead of dropping through. Only the edges that face
 up give contact normals, so a character landing on the very end of a platform stands on it
-instead of being pushed off sideways.
+instead of being pushed off sideways. "Arriving from above" means it sank in no deeper than it
+moved towards the platform in the last step. That motion is recorded per body: a game that caps
+the fall speed between steps (as the platformer does) leaves a velocity smaller than the one the
+body moved with, and judged by the velocity a fast fall would sometimes drop through.
 
 **Tile maps.** @ref astra2d::TileGrid holds solid and one-way tiles. @ref astra2d::mergeTiles()
 covers them with few rectangles: each row is split into runs of equal tiles, and equal runs in
@@ -259,10 +265,16 @@ on one side of a thin wall in one step and on the other side in the next, withou
 it: **tunnelling**. A body marked `bullet` uses **speculative contacts**: its broad phase box is
 swept along its motion, and the narrow phase reports points up to the distance it moves in the step,
 with a positive separation. The solver lets such a point close only that gap (vn ≥ −separation/dt),
-so the bullet stops exactly at the surface. It is cheap (no time-of-impact search) and works
-against every shape type. The cost: a fast body passing very close to a corner can be slowed by
-it. So it is opt-in, for projectiles. A test shoots a ball at 300 m/s at a 10 cm wall: without
-`bullet` it passes through, with it, it stops.
+so the bullet stops exactly at the surface. It is cheap (no time-of-impact search), and it is
+exact for circles and for boxes that do not rotate (`fixedRotation`) against walls that are not
+rotated: tests shoot a ball at 300 m/s at a 10 cm wall (without `bullet` it passes through, with it
+it stops) and a box at it diagonally. Its limit: the contact is predicted from the shapes' current
+poses, so a rotating box, or a rotated wall, can be missed at a glancing angle, when the face it
+will hit is not the one the narrow phase picks now. A review that fired 3,000 random shots per
+case found no misses for circles and few for non-rotating boxes, but a few percent for rotating
+boxes and rotated walls; a time-of-impact search along the motion (as in Box2D) would close that
+gap. The other cost: a fast body passing very close to a corner can be slowed by it. So it is
+opt-in, for projectiles.
 
 ## Determinism
 
@@ -298,7 +310,7 @@ systems added after it see the results.
   platform, a trigger zone; switch broad phases and see their cost; debug drawing of bounding
   boxes, contact points, normals and velocities.
 - `examples/platformer`: a platformer with tile maps, one-way planks the player can drop through
-  (collision groups), stomping enemies by the contact normal, hazards as triggers, ground detection
+  (collision groups), stomping enemies (falling, feet at their top), hazards as triggers, ground detection
   and ledge detection with ray casts (see @ref platformer_guide).
 - `examples/coin_collector`: a game without gravity; coins are triggers, spikes bounce off walls
   and the player by themselves, hits are collision events.

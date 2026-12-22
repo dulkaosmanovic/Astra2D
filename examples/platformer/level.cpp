@@ -411,6 +411,24 @@ Level levelFromTiled(const astra2d::TiledMap& map)
     return level;
 }
 
+void autotile(Level& level)
+{
+    const auto solid = [&](int x, int y) {
+        const bool outside = x < 0 || y < 0 || x >= level.width || y >= level.height;
+        return outside || level.solid.at(x, y) == astra2d::TileCollision::Solid;
+    };
+    for (int y = 0; y < level.height; ++y) {
+        for (int x = 0; x < level.width; ++x) {
+            if (level.solid.at(x, y) != astra2d::TileCollision::Solid) {
+                continue;
+            }
+            const int mask = (solid(x, y + 1) ? 1 : 0) + (solid(x + 1, y) ? 2 : 0) +
+                             (solid(x, y - 1) ? 4 : 0) + (solid(x - 1, y) ? 8 : 0);
+            level.ground.set(x, y, tile::kRockSides + mask);
+        }
+    }
+}
+
 Level loadLevel(const std::filesystem::path& file)
 {
     try {

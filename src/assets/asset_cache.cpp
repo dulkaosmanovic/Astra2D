@@ -48,6 +48,12 @@ T& AssetCache::loadWatched(ResourceCache<T>& cache, const std::string& key, cons
 
 Texture2D& AssetCache::texture(const std::filesystem::path& path, const TextureSettings& settings)
 {
+    const std::string lookup =
+        std::format("{}|{}|{}", path.string(), static_cast<int>(settings.filter),
+                    static_cast<int>(settings.wrap));
+    if (const auto found = m_textureLookups.find(lookup); found != m_textureLookups.end()) {
+        return *found->second;
+    }
     const std::filesystem::path file = resolve(path);
     const std::string key =
         std::format("{}|{}|{}", file.string(), static_cast<int>(settings.filter),
@@ -56,6 +62,7 @@ Texture2D& AssetCache::texture(const std::filesystem::path& path, const TextureS
         return Texture2D::fromFile(file, settings);
     }, {file}, "texture " + file.string());
     m_textureSources.try_emplace(&texture, path, settings); // keeps the first spelling
+    m_textureLookups.emplace(lookup, &texture);
     return texture;
 }
 
@@ -106,6 +113,7 @@ void AssetCache::clear()
 {
     m_textures.clear();
     m_textureSources.clear();
+    m_textureLookups.clear();
     m_shaders.clear();
     m_watcher.clear();
     m_reloaders.clear();

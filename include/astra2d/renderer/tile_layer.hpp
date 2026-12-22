@@ -33,7 +33,8 @@ struct TileLayer {
 
     /// The frame at column @p x and row @p y; kEmpty outside the layer.
     [[nodiscard]] int at(int x, int y) const;
-    /// Sets the frame at column @p x and row @p y. @pre inside the layer.
+    /// Sets the frame at column @p x and row @p y.
+    /// @throws std::out_of_range if the cell is outside the layer.
     void set(int x, int y, int frame);
     /// World position of the centre of the cell at column @p x and row @p y.
     [[nodiscard]] glm::vec2 cellCenter(int x, int y) const;

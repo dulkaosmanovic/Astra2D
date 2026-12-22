@@ -16,8 +16,8 @@
 ;   y  spiral tree   a  alien plant   d  dish   q  geode
 ;   p  puffballs   w  cloud shrub   l  bell flower   x  charred tree   n  ash grass
 ;   m  magma boulder   (decoration, no collision)
-name: Planet Verda
-hint: Run with A/D, jump with SPACE, and reach the rocket
+name: Planet Neon
+hint: Run with A/D, jump with SPACE, and reach the escape pod
 map:
 ##..................................................................................................................................................##
 ##..................................................................................................................................................##

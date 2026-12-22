@@ -87,7 +87,7 @@ constexpr float kBannerTime = 3.5F;       // level name shown at the start
 constexpr float kLookAhead = 28.0F;       // the camera looks this far ahead of the player
 constexpr float kCameraSpeed = 6.0F;      // how quickly the camera catches up (1/s)
 constexpr glm::vec2 kSpriteSize{kTileSize};
-constexpr int kBigFrame = 24; // texels of a frame of astronaut.png, which stands on row 19
+constexpr int kBigFrame = 64; // texels of a frame of astronaut.png, whose art stands on row 39
 constexpr glm::vec2 kBigSize{static_cast<float>(kBigFrame)};
 
 constexpr glm::vec4 kWhite{1.0F};
@@ -118,25 +118,24 @@ constexpr std::uint16_t kPlayerMask =
 constexpr std::uint16_t kGround =
     astra2d::collisionGroups(kWorldGroup, kPlatformGroup); // what crawlers walk on
 
-// Frames of platformer.png (see scripts/generate_platformer_assets.py).
-constexpr int kCheckpointOff = 18;
-constexpr int kCheckpointOn = 19;
+// Frames of platformer.png (see scripts/build_runner_assets.py).
 constexpr int kHeartFull = 15;
 constexpr int kHeartEmpty = 20;
 constexpr int kCoinIcon = 11;
 constexpr int kSparkle = 21; // and 22, 23
-// Frames of astronaut.png: the rocket's upper half is drawn 20 texels above its lower half (the
-// goal), the exhaust 18 below.
-constexpr int kAstronautIdle = 0;
-constexpr int kAstronautWave = 14; // and 15
-constexpr int kFlag = 16;
-constexpr int kRocketBottom = 9;
-constexpr int kRocketTop = 11;
-constexpr float kRocketTopOffset = 20.0F;
-constexpr float kExhaustOffset = 18.0F;
-constexpr float kPlanetSize = 32.0F; // texels of a frame of planets.png
 constexpr int kSpringFrame = 30;
 constexpr int kPlatformLeft = 35; // then the middle and the right end
+// Frames of astronaut.png: the escape pod is the goal, its exhaust drawn a little below it.
+constexpr int kAstronautIdle = 0; // to 5
+constexpr int kIdleFrames = 6;
+constexpr int kPod = 16;
+constexpr float kExhaustOffset = 6.0F;
+constexpr int kCheckpointOff = 20;
+constexpr int kCheckpointOn = 21;
+constexpr int kEnergyPack = 22;
+constexpr int kDecorFrames = 40; // + 8 * planet + decoration tile % 8
+// Frames of tiles.png: the rock seen from its four sides, 40 + N + 2E + 4S + 8W.
+constexpr int kRockTiles = 40;
 
 // ---------------------------------------------------------------------------------------------
 // Components of this game: plain data. The engine's Transform, SpriteRenderer, Animator,
@@ -147,11 +146,14 @@ struct Player {
     bool grounded = false;
     bool wasGrounded = true; // in the step before, to notice landings
     bool facingLeft = false;
-    bool launched = false;     // thrown up by a spring: releasing jump does not cut it short
+    bool launched = false; // thrown up (spring, stomp, hit): releasing jump does not cut it short
     float invulnerable = 0.0F; // seconds left
     float dropTime = 0.0F;     // seconds left of falling through planks
     float carryX = 0.0F;       // horizontal speed of the moving platform stood on
     float lastVelocityY = 0.0F;
+    // Where the bottom of its box was (centre x, bottom y) before each of the last two physics
+    // steps, newest first, to tell a stomp from a hit (see landsOn()).
+    std::array<glm::vec2, 2> feetBefore{};
 };
 
 // Hurts the player on touch; from above it is stomped, unless it is spiky.
@@ -230,20 +232,14 @@ public:
         : Application({.window = {.title = "Astra Run", .width = 1280, .height = 720}})
         , m_assets(examples::assetsDirectory())
         , m_audio({}, examples::assetsDirectory())
-        , m_sheet(m_assets.texture("textures/platformer.png"),
+        , m_sheet(m_assets.texture("runner/textures/platformer.png"),
                   {examples::kSpriteFrame, examples::kSpriteFrame},
                   {examples::kSpriteMargin, examples::kSpriteMargin},
                   {examples::kSpriteSpacing, examples::kSpriteSpacing})
-        , m_tiles(m_assets.texture("textures/tiles.png"),
-                  {examples::kSpriteFrame, examples::kSpriteFrame},
-                  {examples::kSpriteMargin, examples::kSpriteMargin},
-                  {examples::kSpriteSpacing, examples::kSpriteSpacing})
-        , m_big(m_assets.texture("textures/astronaut.png"), {kBigFrame, kBigFrame},
+        , m_tiles(tileSheet(kLooks[0]))
+        , m_big(m_assets.texture("runner/textures/astronaut.png"), {kBigFrame, kBigFrame},
                 {examples::kSpriteMargin, examples::kSpriteMargin},
                 {examples::kSpriteSpacing, examples::kSpriteSpacing})
-        , m_planets(m_assets.texture("textures/planets.png"), {kPlanetSize, kPlanetSize},
-                    {examples::kSpriteMargin, examples::kSpriteMargin},
-                    {examples::kSpriteSpacing, examples::kSpriteSpacing})
         , m_font(astra2d::Font::fromFile(m_assets.resolve("fonts/PressStart2P-Regular.ttf"), 8.0F))
         , m_camera(kViewHeight, framebufferSize())
         , m_shake({.maxOffset = {6.0F, 6.0F}, .maxAngle = 0.02F})
@@ -254,40 +250,43 @@ public:
         // All levels and backgrounds are loaded up front, so a broken file stops the game at once.
         for (const std::string_view file : kLevelFiles) {
             m_levels.push_back(loadLevel(m_assets.resolve(file)));
+            autotile(m_levels.back()); // the rock's edges, from which neighbours are solid
         }
-        (void)m_assets.texture(kNebula.texture, kRepeat);
-        (void)m_assets.texture(kStars.texture, kRepeat);
-        (void)m_assets.texture("textures/rings.png");
-        (void)m_assets.texture("textures/earth.png");
-        for (const Look& look : kLooks) {
+        const auto load = [this](const Look& look) {
+            if (!look.tiles.empty()) {
+                (void)m_assets.texture(look.tiles);
+            }
+            if (!look.music.empty()) {
+                (void)m_audio.sound(look.music);
+            }
             for (const Layer& layer : look.layers) {
                 if (!layer.texture.empty()) {
                     (void)m_assets.texture(layer.texture, kRepeat);
                 }
             }
-        }
+        };
+        std::ranges::for_each(kLooks, load);
+        load(kEndingLook);
         if (firstLevel < 0 || std::cmp_greater_equal(firstLevel, m_levels.size())) {
             throw std::out_of_range(
                 std::format("There is no level {} (1 to {})", firstLevel + 1, m_levels.size()));
         }
         m_firstLevel = firstLevel;
-        m_sounds = {.jump = &m_audio.sound("sounds/jump.wav"),
-                    .coin = &m_audio.sound("sounds/coin.wav"),
-                    .stomp = &m_audio.sound("sounds/stomp.wav"),
-                    .hurt = &m_audio.sound("sounds/hurt.wav"),
-                    .checkpoint = &m_audio.sound("sounds/checkpoint.wav"),
-                    .win = &m_audio.sound("sounds/win.wav"),
-                    .gameOver = &m_audio.sound("sounds/gameover.wav"),
-                    .music = &m_audio.sound("sounds/music.wav")};
+        m_sounds = {.jump = &m_audio.sound("runner/sounds/jump.wav"),
+                    .coin = &m_audio.sound("runner/sounds/coin.wav"),
+                    .stomp = &m_audio.sound("runner/sounds/stomp.wav"),
+                    .hurt = &m_audio.sound("runner/sounds/hurt.wav"),
+                    .checkpoint = &m_audio.sound("runner/sounds/checkpoint.wav"),
+                    .win = &m_audio.sound("runner/sounds/win.wav"),
+                    .gameOver = &m_audio.sound("runner/sounds/gameover.wav")};
         bindControls();
         addSystems();
         connectPhysicsEvents();
         setUpOverlay();
         // Whole screen pixels per texel, about kViewHeight texels high, so the art stays crisp.
         m_camera.setPixelPerfect(kViewHeight);
-        startLevel(m_firstLevel); // the title screen's backdrop
+        startLevel(m_firstLevel); // the title screen's backdrop, and its music
         m_state = State::Title;
-        m_audio.playMusic(*m_sounds.music, 0.45F);
     }
 
 protected:
@@ -409,11 +408,11 @@ private:
             }
         }
         m_renderer.begin(m_camera);
-        m_renderer.drawTileLayer(m_level.decor, m_tiles, kDecorTint);
+        drawDecor();
         m_renderer.drawTileLayer(m_level.ground, m_tiles);
-        m_smoke.draw(m_renderer);      // behind the rocket
-        if (m_state != State::Title) { // the title shows the level without its things
-            m_scene.render(m_renderer, interpolationAlpha()); // every sprite, by layer
+        m_smoke.draw(m_renderer);                    // behind the rocket
+        if (m_state != State::Title) {               // the title shows the level without its things
+            m_scene.render(m_renderer, drawAlpha()); // every sprite, by layer
         }
         drawWeather(look.weather);
         if (m_showPhysics) {
@@ -423,33 +422,61 @@ private:
         m_renderer.end();
     }
 
-    // The ending: Earth's horizon across the bottom of the screen and the astronaut waving on top
-    // of it, between their flag and the landed rocket, under a twinkling sky. In screen space: a
-    // texel of earth.png is a HUD pixel, the sprites are twice as big.
+    // The decoration: props bigger than a tile, so sprites of astronaut.png standing on the bottom
+    // of their cell (8 texels below its centre, like every frame there), not tiles.
+    void drawDecor()
+    {
+        const int planet = m_levelIndex % static_cast<int>(kLooks.size());
+        for (int y = 0; y < m_level.height; ++y) {
+            for (int x = 0; x < m_level.width; ++x) {
+                const int decor = m_level.decor.at(x, y);
+                if (decor != tile::kNone) {
+                    m_renderer.drawSprite(m_level.cellCenter(x, y), kBigSize,
+                                          m_big.frame(kDecorFrames + (8 * planet) + (decor % 8)),
+                                          kDecorTint);
+                }
+            }
+        }
+    }
+
+    // The ending: the astronaut stands beside the escape pod and an energy pack, on a ledge of the
+    // last planet's rock in space. In screen space and HUD pixels of s; the sprites and tiles
+    // are twice as big.
     void drawEnding()
     {
         ASTRA_PROFILE_SCOPE("draw ending");
         drawSky(kEndingLook);
+        for (const Layer& layer : kEndingLook.layers) {
+            drawBackgroundLayer(layer);
+        }
         const glm::vec2 screen(framebufferSize());
-        const float s = hudScale(screen);
-        const astra2d::Texture2D& earth = m_assets.texture("textures/earth.png");
-        const float radius = 120.0F * s; // of the planet in earth.png
-        const glm::vec2 center{std::round(screen.x * 0.5F), (70.0F * s) - radius};
+        const float s = endingScale(screen);
         const float k = 2.0F * s;
+        const float ground = 70.0F * s; // the ledge's top, above the bottom of the screen
         m_renderer.begin(
             astra2d::OrthographicCamera::screenSpace(framebufferSize().x, framebufferSize().y));
-        m_renderer.drawQuad(center, glm::vec2(earth.size()) * s, earth);
-        // A 24x24 frame's art stands on row 19, 8 texels below its centre. Stood on the planet
-        // @p angle radians from its top, leaning with the ground; @p lift raises it (texels).
-        const auto standOn = [&](float angle, int frame, float lift) {
-            const glm::vec2 up{std::sin(angle), std::cos(angle)};
-            m_renderer.drawSprite(center + (up * (radius - s + ((8.0F + lift) * k))), kBigSize * k,
-                                  m_big.frame(frame), kWhite, -angle);
+        // The ledge: rock tiles down to the bottom of the screen, rounded at both ends and on top
+        // (autotile frames: 40 + N + 2E + 4S + 8W, see Level::autotile()).
+        constexpr int kLedge = 9; // tiles wide
+        const float tile = kTileSize * k;
+        const float left = std::round((screen.x - (tile * kLedge)) * 0.5F);
+        const int rows = static_cast<int>(std::ceil(ground / tile)) + 1;
+        for (int row = 0; row < rows; ++row) {
+            for (int i = 0; i < kLedge; ++i) {
+                const int mask = (row > 0 ? 1 : 0) + (i + 1 < kLedge ? 2 : 0) + 4 + (i > 0 ? 8 : 0);
+                m_renderer.drawSprite({left + (tile * (static_cast<float>(i) + 0.5F)),
+                                       ground - (tile * (static_cast<float>(row) + 0.5F))},
+                                      glm::vec2{tile}, m_tiles.frame(kRockTiles + mask));
+            }
+        }
+        // A frame's art stands on row 39 of 64, 8 texels below its centre.
+        const auto standAt = [&](float x, int frame) {
+            m_renderer.drawSprite({std::round((screen.x * 0.5F) + (x * k)), ground + (8.0F * k)},
+                                  kBigSize * k, m_big.frame(frame));
         };
-        standOn(-0.4F, kFlag, 0.0F);
-        standOn(0.5F, kRocketBottom, 0.0F);
-        standOn(0.5F, kRocketTop, kRocketTopOffset);
-        standOn(0.0F, kAstronautWave + (static_cast<int>(m_time * 3.0F) % 2), 0.0F);
+        standAt(-46.0F, kEnergyPack);
+        standAt(-10.0F, kAstronautIdle + (static_cast<int>(m_time * 8.0F) % kIdleFrames));
+        standAt(32.0F, kPod);
         constexpr std::array<glm::vec2, 7> kSparkles = {{{0.12F, 0.30F},
                                                          {0.85F, 0.36F},
                                                          {0.30F, 0.46F},
@@ -465,6 +492,14 @@ private:
             }
         }
         m_renderer.end();
+    }
+
+    // The ending's pixel scale: the HUD's, but small enough that the screen is at least 230 HUD
+    // pixels high, so the panel (94 from the top) stays clear of the pod (118 from the bottom) in
+    // a wide, short window.
+    [[nodiscard]] float endingScale(glm::vec2 screen) const
+    {
+        return std::max(1.0F, std::min(hudScale(screen), std::floor(screen.y / 230.0F)));
     }
 
     // The HUD's pixel scale: the world's, but small enough that the HUD fits a narrow window.
@@ -488,7 +523,7 @@ private:
         const astra2d::Sound* checkpoint = nullptr;
         const astra2d::Sound* win = nullptr;
         const astra2d::Sound* gameOver = nullptr;
-        const astra2d::Sound* music = nullptr;
+        const astra2d::Sound* music = nullptr; ///< The music playing now.
     };
 
     static constexpr astra2d::TextureSettings kRepeat{.filter = astra2d::TextureFilter::Nearest,
@@ -621,6 +656,7 @@ private:
         auto& body = registry.get<astra2d::RigidBody>(m_player);
         auto& collider = registry.get<astra2d::Collider>(m_player);
         const auto& in = input();
+        player.feetBefore = {bottomCenter(m_player), player.feetBefore[0]};
         const float moveX = m_actions.axis("move_x", in);
         const bool down = m_actions.axis("move_y", in) < -0.5F;
         bool jumpPressed = m_actions.isPressed("jump", in); // since the previous step
@@ -698,19 +734,24 @@ private:
     void moveWalkers(Scene& scene)
     {
         // Walkers go until a wall or the end of their floor, then turn around. Rays look ahead:
-        // one forward at body height, one down just in front of the feet.
+        // one forward at body height, just past the box, one down just inside its front edge.
         scene.registry()
-            .view<Walker, astra2d::RigidBody, Transform, astra2d::SpriteRenderer>()
+            .view<Walker, astra2d::RigidBody, Transform, astra2d::SpriteRenderer,
+                  astra2d::Collider>()
             .each([&](Entity entity, Walker& walker, astra2d::RigidBody& body,
-                      const Transform& transform, astra2d::SpriteRenderer& sprite) {
+                      const Transform& transform, astra2d::SpriteRenderer& sprite,
+                      const astra2d::Collider& collider) {
             const glm::vec2 p = transform.position;
             const float d = walker.direction;
+            const float half = collider.halfExtents.x;
             if (m_physics.isGrounded(entity)) {
                 const bool wall =
-                    m_physics.rayCast(p + glm::vec2{0.0F, -3.0F}, {d * 8.0F, 0.0F}, kWorldGroup)
+                    m_physics
+                        .rayCast(p + glm::vec2{0.0F, -3.0F}, {d * (half + 2.0F), 0.0F}, kWorldGroup)
                         .has_value();
                 const bool floor =
-                    m_physics.rayCast(p + glm::vec2{d * 7.0F, -4.0F}, {0.0F, -10.0F}, kGround)
+                    m_physics
+                        .rayCast(p + glm::vec2{d * (half - 1.0F), -4.0F}, {0.0F, -10.0F}, kGround)
                         .has_value();
                 if (wall || !floor) {
                     walker.direction = -d;
@@ -797,7 +838,9 @@ private:
         m_connections.push_back(
             m_physics.onTriggerExit().connect([this](const astra2d::TriggerContact& contact) {
             const auto& registry = m_scene.registry();
-            if (registry.valid(contact.trigger) && registry.has<HazardTile>(contact.trigger)) {
+            // Only the player's exits: moving platforms (kinematic) pass through hazards too.
+            if (contact.other == m_player && registry.valid(contact.trigger) &&
+                registry.has<HazardTile>(contact.trigger)) {
                 m_hazardContacts = std::max(m_hazardContacts - 1, 0);
             }
         }));
@@ -816,9 +859,7 @@ private:
         if (enemy == nullptr) {
             return;
         }
-        // The normal points from a to b; turned to point from the enemy to the player.
-        const glm::vec2 fromEnemy = event.a == other ? event.normal : -event.normal;
-        if (fromEnemy.y > 0.5F && enemy->stompable) {
+        if (enemy->stompable && landsOn(other)) {
             stomp(other);
         } else if (registry.get<Player>(m_player).invulnerable <= 0.0F) {
             const float side = registry.get<Transform>(m_player).position.x <
@@ -862,7 +903,7 @@ private:
             playSound(*m_sounds.checkpoint, 0.6F);
             spawnEffect(position + glm::vec2{0.0F, 6.0F}, m_sparkleAnimation);
         } else if (registry.has<Goal>(thing)) {
-            // The player boards the rocket (and is hidden), which lifts off to the next planet.
+            // The player boards the escape pod (and is hidden), which lifts off to the next planet.
             m_state = State::LevelClear;
             m_stateTime = kLevelClearTime;
             m_rocket = thing;
@@ -894,6 +935,31 @@ private:
         m_smoke.stream(at - glm::vec2{0.0F, kExhaustOffset + 6.0F}, 40.0F, dt);
     }
 
+    // A stomp: in one of the last two steps the player's feet were at or above the enemy's top,
+    // over it. Not the contact normal: a fast fall sinks several units into the enemy in the
+    // step before the contact exists, and near its edge the normal then comes out sideways.
+    [[nodiscard]] bool landsOn(Entity enemy) const
+    {
+        const auto& registry = m_scene.registry();
+        const auto& collider = registry.get<astra2d::Collider>(enemy);
+        const glm::vec2 enemyBottom = bottomCenter(enemy);
+        const float top = enemyBottom.y + (2.0F * collider.halfExtents.y);
+        const float reach =
+            collider.halfExtents.x + registry.get<astra2d::Collider>(m_player).halfExtents.x;
+        return std::ranges::any_of(registry.get<Player>(m_player).feetBefore, [&](glm::vec2 f) {
+            return f.y >= top - 1.0F && std::abs(f.x - enemyBottom.x) < reach;
+        });
+    }
+
+    // The middle of the bottom edge of an entity's collider.
+    [[nodiscard]] glm::vec2 bottomCenter(Entity entity) const
+    {
+        const auto& registry = m_scene.registry();
+        const auto& collider = registry.get<astra2d::Collider>(entity);
+        return registry.get<Transform>(entity).position + collider.offset -
+               glm::vec2{0.0F, collider.halfExtents.y};
+    }
+
     void stomp(Entity enemy)
     {
         auto& registry = m_scene.registry();
@@ -912,6 +978,7 @@ private:
         // Holding jump bounces as high as a jump.
         body.velocity.y =
             m_actions.isHeld("jump", input()) ? m_tuning.jumpSpeed : m_tuning.stompBounce;
+        player.launched = true; // not cut short like a jump whose button was let go
         player.jump.reset();
         playSound(*m_sounds.stomp, 0.7F);
         m_shake.addTrauma(0.25F);
@@ -939,12 +1006,15 @@ private:
     {
         auto& registry = m_scene.registry();
         auto& player = registry.get<Player>(m_player);
-        if (player.invulnerable > 0.0F) {
+        // Not after the level ended in this step (e.g. reaching the rocket while on spikes):
+        // its coins and time are already counted.
+        if (player.invulnerable > 0.0F || m_state != State::Playing) {
             return;
         }
         --m_hearts;
         player.invulnerable = kInvulnerableTime;
         registry.get<astra2d::RigidBody>(m_player).velocity = knockback;
+        player.launched = true; // the knockback's height is not cut like a jump's
         m_shake.addTrauma(0.6F);
         if (m_hearts <= 0) {
             m_state = State::GameOver;
@@ -960,6 +1030,7 @@ private:
         registry.get<Transform>(m_player).position = m_respawn;
         registry.get<astra2d::RigidBody>(m_player).velocity = glm::vec2{0.0F};
         registry.get<Player>(m_player).jump.reset();
+        registry.get<Player>(m_player).feetBefore.fill(bottomCenter(m_player)); // not where it was
         m_scene.resetInterpolation(m_player); // a teleport, not a slide
         followPlayer(0.0F, true);
     }
@@ -994,7 +1065,13 @@ private:
         m_levelTime = 0.0F;
         m_hazardContacts = 0;
         m_banner = kBannerTime;
-        // Each planet has its own weather.
+        // Each planet has its own tiles, music and weather.
+        m_tiles = tileSheet(currentLook());
+        const astra2d::Sound& music = m_audio.sound(currentLook().music);
+        if (&music != m_sounds.music) { // a restart keeps the music going
+            m_audio.playMusic(music, 0.45F);
+            m_sounds.music = &music;
+        }
         m_weather.resize(static_cast<std::size_t>(currentLook().weather.count));
         std::uniform_real_distribution<float> unit(0.0F, 1.0F);
         for (glm::vec3& particle : m_weather) { // x, y in a view-sized box; z: a phase
@@ -1035,16 +1112,18 @@ private:
             m_player, astra2d::SpriteRenderer{.size = kBigSize, .layer = 3});
         registry.emplace<astra2d::Animator>(m_player, astra2d::Animator{.sheet = &m_big})
             .player.play(m_idleAnimation);
-        // A box around the astronaut's art (12x18 of the 24x24 frame, from the boots to the top
-        // of the helmet), without friction so it slides along walls; the controller sets its
+        // A box around the explorer's body (12x26 of the 64x64 frame, from the boots to the
+        // visor; the helmet's top may graze a ceiling), its bottom 8 below the position like the
+        // tile it starts on. Without friction so it slides along walls; the controller sets its
         // velocity directly.
         registry.emplace<astra2d::RigidBody>(
             m_player, astra2d::RigidBody{.fixedRotation = true, .allowSleep = false});
-        registry.emplace<astra2d::Collider>(m_player, astra2d::Collider{.halfExtents = {6.0F, 9.0F},
-                                                                        .offset = {0.0F, 1.0F},
-                                                                        .friction = 0.0F,
-                                                                        .category = kPlayerGroup,
-                                                                        .mask = kPlayerMask});
+        registry.emplace<astra2d::Collider>(m_player,
+                                            astra2d::Collider{.halfExtents = {6.0F, 13.0F},
+                                                              .offset = {0.0F, 5.0F},
+                                                              .friction = 0.0F,
+                                                              .category = kPlayerGroup,
+                                                              .mask = kPlayerMask});
         registry.emplace<astra2d::Interpolated>(m_player);
     }
 
@@ -1063,12 +1142,12 @@ private:
             registry.emplace<HeartPickup>(spawnAnimated("heart", at, m_heartAnimation, 1));
             break;
         case ThingKind::Crawler:
-            spawnWalker(spawnAnimated("crawler", at, m_crawlAnimation, 2), kCrawlerSpeed,
-                        {6.0F, 4.5F}, true);
+            spawnWalker(spawnAnimated("slime", at, m_crawlAnimation, 2, &m_big), kCrawlerSpeed,
+                        {8.0F, 8.0F}, true);
             break;
         case ThingKind::Spiker:
-            spawnWalker(spawnAnimated("spiker", at, m_spikerAnimation, 2), kSpikerSpeed,
-                        {6.0F, 5.0F}, false);
+            spawnWalker(spawnAnimated("lizard", at, m_spikerAnimation, 2, &m_big), kSpikerSpeed,
+                        {8.0F, 9.0F}, false);
             break;
         case ThingKind::Flyer:
             spawnFlyer(at);
@@ -1086,25 +1165,22 @@ private:
             spawnMover(at, kLiftTravel);
             break;
         case ThingKind::Checkpoint: {
-            const Entity checkpoint = spawnAnimated("checkpoint", at, m_checkpointAnimation, 1);
+            const Entity checkpoint =
+                spawnAnimated("checkpoint", at, m_checkpointAnimation, 1, &m_big);
             registry.emplace<Checkpoint>(checkpoint);
-            registry.get<astra2d::Collider>(checkpoint) = trigger({5.0F, 8.0F});
+            registry.get<astra2d::Collider>(checkpoint) = trigger({6.0F, 12.0F}, {0.0F, 4.0F});
             break;
         }
         case ThingKind::Goal: {
-            const Entity goal = spawnAnimated("rocket", at, m_rocketAnimation, 1, &m_big);
-            // Children: positioned relative to the rocket.
-            const Entity top = spawnAnimated("rocket top", {0.0F, kRocketTopOffset},
-                                             m_rocketTopAnimation, 1, &m_big);
+            const Entity goal = spawnAnimated("pod", at, m_podAnimation, 1, &m_big);
+            // A child, positioned relative to the pod: it follows it up.
             const Entity exhaust =
                 spawnAnimated("exhaust", {0.0F, -kExhaustOffset}, m_exhaustAnimation, 1, &m_big);
-            registry.remove<astra2d::Collider>(top);
             registry.remove<astra2d::Collider>(exhaust);
-            m_scene.setParent(top, goal);
             m_scene.setParent(exhaust, goal);
             registry.get<astra2d::SpriteRenderer>(exhaust).visible = false;
             registry.emplace<Goal>(goal, Goal{.base = at, .exhaust = exhaust});
-            registry.get<astra2d::Collider>(goal) = trigger({5.0F, 8.0F});
+            registry.get<astra2d::Collider>(goal) = trigger({10.0F, 14.0F}, {0.0F, 6.0F});
             break;
         }
         }
@@ -1149,14 +1225,14 @@ private:
 
     void spawnFlyer(glm::vec2 position)
     {
-        const Entity entity = spawnAnimated("bat", position, m_flyAnimation, 2);
+        const Entity entity = spawnAnimated("fly-eye", position, m_flyAnimation, 2, &m_big);
         auto& registry = m_scene.registry();
         registry.emplace<Enemy>(entity);
         registry.emplace<Flyer>(entity, Flyer{.home = position});
         registry.emplace<astra2d::RigidBody>(
             entity, astra2d::RigidBody{.type = astra2d::BodyType::Kinematic, .allowSleep = false});
         registry.get<astra2d::Collider>(entity) = astra2d::Collider{
-            .halfExtents = {5.0F, 4.0F}, .category = kEnemyGroup, .mask = kPlayerGroup};
+            .halfExtents = {8.0F, 7.0F}, .category = kEnemyGroup, .mask = kPlayerGroup};
         registry.emplace<astra2d::Interpolated>(entity);
     }
 
@@ -1232,6 +1308,17 @@ private:
 
     // --- Camera and drawing -------------------------------------------------------------------
 
+    // How far between the last two steps things are drawn. Frozen while the world is not
+    // stepped (paused, game over, level clear): the application's alpha keeps running, which
+    // would draw every moving thing at a different in-between position each frame.
+    [[nodiscard]] float drawAlpha()
+    {
+        if (m_state == State::Playing) {
+            m_frozenAlpha = interpolationAlpha();
+        }
+        return m_frozenAlpha;
+    }
+
     // Moves the camera towards the player (at once if @p snap), a little ahead in the direction
     // they face; m_follow keeps it inside the level.
     void followPlayer(float dt, bool snap)
@@ -1240,7 +1327,7 @@ private:
         if (!registry.valid(m_player)) {
             return;
         }
-        const glm::vec2 player = m_scene.worldTransform(m_player, interpolationAlpha()).position;
+        const glm::vec2 player = m_scene.worldTransform(m_player, drawAlpha()).position;
         const bool left = registry.get<Player>(m_player).facingLeft;
         const glm::vec2 target = player + glm::vec2{left ? -kLookAhead : kLookAhead, 16.0F};
         if (snap) {
@@ -1251,20 +1338,15 @@ private:
     }
 
     // The sky as horizontal bands from skyTop to skyBottom, in screen space (a stepped gradient
-    // that suits the pixel art), then the nebula, the stars, the planet's rings and the planet in
-    // it.
+    // that suits the pixel art); the cave wall is drawn over it (Look::layers).
     void drawSky(const Look& look)
     {
         ASTRA_PROFILE_SCOPE("draw sky");
         constexpr int kBands = 24;
         const glm::vec2 screen(framebufferSize());
         const float band = std::ceil(screen.y / kBands);
-        const float scale = m_camera.pixelsPerUnit();
-        const auto screenSpace = [&] {
-            m_renderer.begin(
-                astra2d::OrthographicCamera::screenSpace(framebufferSize().x, framebufferSize().y));
-        };
-        screenSpace();
+        m_renderer.begin(
+            astra2d::OrthographicCamera::screenSpace(framebufferSize().x, framebufferSize().y));
         for (int i = 0; i < kBands; ++i) {
             const float t = static_cast<float>(i) / static_cast<float>(kBands - 1);
             const float top = screen.y - (band * static_cast<float>(i));
@@ -1272,62 +1354,6 @@ private:
                                 glm::mix(look.skyTop, look.skyBottom, t));
         }
         m_renderer.end();
-        if (look.nebula.a > 0.0F) {
-            Layer nebula = kNebula;
-            nebula.tint = look.nebula;
-            drawBackgroundLayer(nebula);
-        }
-        if (look.stars) {
-            drawBackgroundLayer(kStars);
-        }
-        screenSpace();
-        if (look.stars) {
-            drawShootingStar(screen, scale);
-        }
-        // Far away things drift only a little as the camera moves.
-        const float drift = m_follow.position().x * 0.03F * scale;
-        if (look.rings) {
-            const astra2d::Texture2D& rings = m_assets.texture("textures/rings.png");
-            const glm::vec2 size = glm::vec2(rings.size()) * scale;
-            m_renderer.drawQuad(glm::round(glm::vec2{(screen.x * 0.5F) - (drift * 0.5F),
-                                                     screen.y - (size.y * 0.32F)}),
-                                size, rings, {1.0F, 1.0F, 1.0F, 0.85F});
-        }
-        if (look.skyPlanet != planet::kNone && m_state != State::Title) {
-            // The next stop of the route.
-            const glm::vec2 at{(screen.x * 0.72F) - drift, screen.y * 0.72F};
-            m_renderer.drawSprite(glm::round(at), glm::vec2{1.5F * kPlanetSize * scale},
-                                  m_planets.frame(look.skyPlanet));
-        }
-        m_renderer.end();
-    }
-
-    // Every few seconds a shooting star streaks across the sky, somewhere else each time; drawn
-    // as texel-sized squares that fade along its tail. Inside a screen-space begin()/end().
-    void drawShootingStar(glm::vec2 screen, float scale)
-    {
-        constexpr float kPeriod = 5.0F;   // seconds from one to the next
-        constexpr float kDuration = 0.7F; // seconds one is seen
-        constexpr int kTail = 14;         // texels
-        const float cycle = std::floor(m_time / kPeriod);
-        const float t = (m_time - (cycle * kPeriod)) / kDuration;
-        if (t >= 1.0F) {
-            return;
-        }
-        const auto random = [cycle](float seed) { // the same for the whole cycle
-            const float value = std::sin((cycle * 12.9898F) + (seed * 78.233F)) * 43758.547F;
-            return value - std::floor(value);
-        };
-        const glm::vec2 start{screen.x * (0.3F + (0.6F * random(1.0F))),
-                              screen.y * (0.65F + (0.3F * random(2.0F)))};
-        const glm::vec2 direction = glm::normalize(glm::vec2{-1.0F, -0.45F});
-        const glm::vec2 head = start + (direction * t * 160.0F * scale);
-        const float fade = std::min(1.0F, 4.0F * (1.0F - t));
-        for (int i = 0; i < kTail; ++i) {
-            const float along = static_cast<float>(i) / static_cast<float>(kTail);
-            m_renderer.drawQuad(glm::round(head - (direction * static_cast<float>(i) * scale)),
-                                glm::vec2{scale}, {1.0F, 0.95F, 0.85F, fade * (1.0F - along)});
-        }
     }
 
     // An endless strip of a tiling texture that scrolls slower than the world (parallax), filled
@@ -1357,6 +1383,14 @@ private:
             }
         }
         m_renderer.end();
+    }
+
+    [[nodiscard]] astra2d::SpriteSheet tileSheet(const Look& look)
+    {
+        return {m_assets.texture(look.tiles),
+                {examples::kSpriteFrame, examples::kSpriteFrame},
+                {examples::kSpriteMargin, examples::kSpriteMargin},
+                {examples::kSpriteSpacing, examples::kSpriteSpacing}};
     }
 
     [[nodiscard]] const Look& currentLook() const
@@ -1460,20 +1494,17 @@ private:
             if (kLevelClearTime - m_stateTime < kLiftOffPanelTime) {
                 break; // watching the rocket go
             }
-            // The next planet of the route; after the last level, Earth.
+            // The next planet; after the last level, Earth.
             const int next = m_levelIndex + 1;
             const std::string_view nextName =
                 std::cmp_less(next, m_levels.size())
                     ? std::string_view(m_levels[static_cast<std::size_t>(next)].name)
                     : "Earth";
-            panel(screen, 120.0F * s, middle - (52.0F * s), middle + (42.0F * s), s);
-            drawCentered("LIFT OFF!", middle + (30.0F * s), 16.0F * s, kGold);
-            m_renderer.drawSprite({std::round(screen.x * 0.5F), middle}, glm::vec2{kPlanetSize * s},
-                                  m_planets.frame(std::min(next, planet::kEarth)));
-            drawCentered(std::format("next stop: {}", nextName), middle - (22.0F * s), text,
-                         kWhite);
-            drawCentered(std::format("coins {}/{}", m_coins, m_level.count(ThingKind::Coin)),
-                         middle - (36.0F * s), text, kGold);
+            panel(screen, 120.0F * s, middle - (30.0F * s), middle + (26.0F * s), s);
+            drawCentered("LIFT OFF!", middle + (14.0F * s), 16.0F * s, kGold);
+            drawCentered(std::format("next stop: {}", nextName), middle - (6.0F * s), text, kWhite);
+            drawCentered(std::format("gems {}/{}", m_coins, m_level.count(ThingKind::Coin)),
+                         middle - (20.0F * s), text, kGold);
             break;
         }
         case State::GameOver:
@@ -1487,28 +1518,27 @@ private:
             for (const Level& level : m_levels) {
                 allCoins += level.count(ThingKind::Coin);
             }
+            const float e = endingScale(screen); // as the ledge and the pod below the panel
             const float top = screen.y;
-            panel(screen, 160.0F * s, top - (94.0F * s), top - (10.0F * s), s);
-            drawCentered("YOU MADE IT HOME!", top - (22.0F * s), 16.0F * s, kGold);
-            drawCentered("welcome back to Earth, astronaut", top - (46.0F * s), text, kMuted);
-            drawCentered(std::format("coins {}/{}   time {}:{:02}", m_totalCoins, allCoins,
+            panel(screen, 160.0F * e, top - (94.0F * e), top - (10.0F * e), e);
+            drawCentered("YOU MADE IT HOME!", top - (22.0F * e), 16.0F * e, kGold);
+            drawCentered("welcome back to Earth, astronaut", top - (46.0F * e), 8.0F * e, kMuted);
+            drawCentered(std::format("gems {}/{}   time {}:{:02}", m_totalCoins, allCoins,
                                      static_cast<int>(m_totalTime) / 60,
                                      static_cast<int>(m_totalTime) % 60),
-                         top - (60.0F * s), text, kWhite);
-            drawKeyRow(kAgainRow, top - (80.0F * s), s, faded(kWhite, pulse));
+                         top - (60.0F * e), 8.0F * e, kWhite);
+            drawKeyRow(kAgainRow, top - (80.0F * e), e, faded(kWhite, pulse));
             break;
         }
         }
         m_renderer.end();
     }
 
-    // The title screen over the frozen first level: the route home across the top, then a panel
-    // with the title between the astronaut and the rocket, the story, the controls as keycaps
-    // and the prompt.
+    // The title screen over the frozen first level: a panel with the title between the astronaut
+    // and the escape pod, the story, the controls as keycaps and the prompt.
     void drawTitle(glm::vec2 screen, float middle, float s, float pulse)
     {
         dim(screen, 0.4F);
-        drawRoute(screen, middle + (88.0F * s), s);
         panel(screen, 200.0F * s, middle - (78.0F * s), middle + (64.0F * s), s);
         drawTitleArt(screen, middle + (16.0F * s), s);
         // Two-tone lettering: a darker copy a little lower gives the title some depth.
@@ -1639,41 +1669,18 @@ private:
             {.size = 8.0F * s, .color = faded(kWhite, alpha), .anchor = {0.5F, 1.0F}});
     }
 
-    // The astronaut (twice the HUD's scale, bobbing) left of the title and their rocket right of
+    // The explorer (bobbing) left of the title and the escape pod right of
     // it, both standing on @p ground.
     void drawTitleArt(glm::vec2 screen, float ground, float s)
     {
         const float x = 166.0F * s;
         const float bob = std::round(std::sin(m_time * 2.0F) * 1.5F) * s;
-        const int idle = kAstronautIdle + (static_cast<int>(m_time * 2.0F) % 2);
-        // A frame's art stands on row 19 of 24, 8 texels below its centre.
-        m_renderer.drawSprite({std::round((screen.x * 0.5F) - x), ground + (16.0F * s) + bob},
-                              kBigSize * 2.0F * s, m_big.frame(idle));
-        const glm::vec2 rocket{std::round((screen.x * 0.5F) + x), ground + (8.0F * s)};
-        m_renderer.drawSprite(rocket, kBigSize * s, m_big.frame(kRocketBottom));
-        m_renderer.drawSprite(rocket + glm::vec2{0.0F, kRocketTopOffset * s}, kBigSize * s,
-                              m_big.frame(kRocketTop));
-    }
-
-    // The route across the top: every planet, linked by a dotted line along which a light runs
-    // towards Earth at the end.
-    void drawRoute(glm::vec2 screen, float y, float s)
-    {
-        const float step = 44.0F * s;
-        const float first = (screen.x * 0.5F) - (step * (planet::kCount - 1) * 0.5F);
-        const int lit = static_cast<int>(m_time * 6.0F) % 3; // which dot of each gap is lit
-        for (int i = 0; i + 1 < planet::kCount; ++i) {
-            for (int dot = 1; dot < 4; ++dot) {
-                const float x =
-                    first + (step * (static_cast<float>(i) + (0.25F * static_cast<float>(dot))));
-                m_renderer.drawQuad({std::round(x), y}, glm::vec2{2.0F * s},
-                                    dot - 1 == lit ? kGold : glm::vec4{1.0F, 1.0F, 1.0F, 0.45F});
-            }
-        }
-        for (int i = 0; i < planet::kCount; ++i) {
-            m_renderer.drawSprite({std::round(first + (step * static_cast<float>(i))), y},
-                                  glm::vec2{kPlanetSize * s}, m_planets.frame(i));
-        }
+        const int idle = kAstronautIdle + (static_cast<int>(m_time * 8.0F) % kIdleFrames);
+        // A frame's art stands on row 39 of 64, 8 texels below its centre.
+        m_renderer.drawSprite({std::round((screen.x * 0.5F) - x), ground + (8.0F * s) + bob},
+                              kBigSize * s, m_big.frame(idle));
+        m_renderer.drawSprite({std::round((screen.x * 0.5F) + x), ground + (8.0F * s)},
+                              kBigSize * s, m_big.frame(kPod));
     }
 
     // A panel centred horizontally, @p halfWidth to each side (at most the window's width), from
@@ -1720,8 +1727,7 @@ private:
     Sounds m_sounds;
     astra2d::SpriteSheet m_sheet;
     astra2d::SpriteSheet m_tiles;
-    astra2d::SpriteSheet m_big;     // the astronaut and the rocket, 24x24 frames
-    astra2d::SpriteSheet m_planets; // the route, see looks.hpp
+    astra2d::SpriteSheet m_big; // the player, enemies, pod, checkpoint, decoration: 64x64 frames
     astra2d::Font m_font;
     astra2d::OrthographicCamera m_camera;
     astra2d::CameraShake m_shake;
@@ -1746,26 +1752,34 @@ private:
     MoveTuning m_tuning;
 
     // Animations are data that Animators point to, so they are declared before the scene. The
-    // astronaut's and the rocket's frames are in m_big, the others in m_sheet.
-    const astra2d::SpriteAnimation m_idleAnimation{.frames = {0, 1}, .frameDuration = 0.5F};
-    const astra2d::SpriteAnimation m_runAnimation{.frames = {2, 3, 4, 5}, .frameDuration = 0.09F};
+    // player's, the enemies', the pod's and the checkpoint's frames are in m_big, the others in
+    // m_sheet.
+    const astra2d::SpriteAnimation m_idleAnimation{.frames = {0, 1, 2, 3, 4, 5},
+                                                   .frameDuration = 0.12F};
+    const astra2d::SpriteAnimation m_runAnimation{.frames = {8, 9, 10, 11, 12, 13},
+                                                  .frameDuration = 0.08F};
     const astra2d::SpriteAnimation m_jumpAnimation{.frames = {6}};
     const astra2d::SpriteAnimation m_fallAnimation{.frames = {7}};
-    const astra2d::SpriteAnimation m_crawlAnimation{.frames = {8, 9}, .frameDuration = 0.2F};
-    const astra2d::SpriteAnimation m_squashAnimation{.frames = {10}};
+    const astra2d::SpriteAnimation m_hurtAnimation{.frames = {14}};
+    const astra2d::SpriteAnimation m_crawlAnimation{.frames = {24, 25, 26, 27, 28},
+                                                    .frameDuration = 0.12F};
+    const astra2d::SpriteAnimation m_squashAnimation{.frames = {29}};
+    const astra2d::SpriteAnimation m_flyAnimation{.frames = {32, 33, 34, 35},
+                                                  .frameDuration = 0.1F};
+    const astra2d::SpriteAnimation m_stunnedAnimation{.frames = {36}};
+    const astra2d::SpriteAnimation m_spikerAnimation{.frames = {37, 38, 39},
+                                                     .frameDuration = 0.18F};
+    const astra2d::SpriteAnimation m_podAnimation{.frames = {kPod, kPod + 1},
+                                                  .frameDuration = 0.5F};
+    const astra2d::SpriteAnimation m_exhaustAnimation{.frames = {kPod + 2, kPod + 3},
+                                                      .frameDuration = 0.06F};
+    const astra2d::SpriteAnimation m_checkpointAnimation{.frames = {kCheckpointOff}};
+    const astra2d::SpriteAnimation m_checkpointOnAnimation{.frames = {kCheckpointOn}};
     const astra2d::SpriteAnimation m_spinAnimation{.frames = {11, 12, 13, 14},
                                                    .frameDuration = 0.12F};
-    const astra2d::SpriteAnimation m_rocketAnimation{.frames = {kRocketBottom, kRocketBottom + 1},
-                                                     .frameDuration = 0.5F};
-    const astra2d::SpriteAnimation m_rocketTopAnimation{.frames = {kRocketTop}};
-    const astra2d::SpriteAnimation m_exhaustAnimation{.frames = {12, 13}, .frameDuration = 0.06F};
     const astra2d::SpriteAnimation m_sparkleAnimation{
         .frames = {kSparkle, kSparkle + 1, kSparkle + 2}, .frameDuration = 0.07F, .loop = false};
-    const astra2d::SpriteAnimation m_hurtAnimation{.frames = {8}};
     const astra2d::SpriteAnimation m_heartAnimation{.frames = {kHeartFull}};
-    const astra2d::SpriteAnimation m_flyAnimation{.frames = {24, 25}, .frameDuration = 0.14F};
-    const astra2d::SpriteAnimation m_stunnedAnimation{.frames = {26}};
-    const astra2d::SpriteAnimation m_spikerAnimation{.frames = {27, 28}, .frameDuration = 0.25F};
     const astra2d::SpriteAnimation m_springIdleAnimation{.frames = {kSpringFrame}};
     const astra2d::SpriteAnimation m_springAnimation{
         .frames = {kSpringFrame + 1, kSpringFrame + 1, kSpringFrame},
@@ -1773,15 +1787,14 @@ private:
         .loop = false};
     const astra2d::SpriteAnimation m_dustAnimation{
         .frames = {32, 33, 34}, .frameDuration = 0.08F, .loop = false};
-    const astra2d::SpriteAnimation m_checkpointAnimation{.frames = {kCheckpointOff}};
-    const astra2d::SpriteAnimation m_checkpointOnAnimation{.frames = {kCheckpointOn}};
     Scene m_scene;
     astra2d::PhysicsSystem m_physics; // after the scene: it must be destroyed first
     std::vector<astra2d::Connection> m_connections;
 
     std::vector<Level> m_levels;
     int m_firstLevel = 0;
-    Level m_level; // the one being played
+    float m_frozenAlpha = 1.0F; // see drawAlpha()
+    Level m_level;              // the one being played
     int m_levelIndex = 0;
     Entity m_player;
     Entity m_rocket; // the goal the player boarded

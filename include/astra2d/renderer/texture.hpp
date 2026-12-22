@@ -38,12 +38,13 @@ class Texture2D {
 public:
     /// Creates a texture from tightly packed RGBA8 pixels, top row first (as in image files).
     /// @p pixels must hold `width * height * 4` bytes.
+    /// @throws std::invalid_argument if the size is not positive or above `GL_MAX_TEXTURE_SIZE`.
     Texture2D(int width, int height, std::span<const std::uint8_t> pixels,
               const TextureSettings& settings = {});
 
     /// A texture with storage for @p width x @p height RGBA8 texels but undefined contents, e.g.
     /// the colour target of a Framebuffer.
-    /// @throws std::invalid_argument if the size is not positive.
+    /// @throws std::invalid_argument if the size is not positive or above `GL_MAX_TEXTURE_SIZE`.
     [[nodiscard]] static Texture2D empty(int width, int height,
                                          const TextureSettings& settings = {});
 

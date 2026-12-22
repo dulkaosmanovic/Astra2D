@@ -173,7 +173,7 @@ Stretch
 
 Required
 - [x] Benchmarks below, run in a release build: E1–E5 in `benchmarks/results/`, charts by `scripts/make_charts.py`, results and discussion in `docs/evaluation.md` (`scripts/bench_all.sh` repeats everything)
-- [x] Full test run under ASan/UBSan and Valgrind without errors or leaks; line coverage per module by `scripts/coverage.py` (78 % overall)
+- [x] Full test run under ASan/UBSan and Valgrind without errors or leaks; line coverage per module by `scripts/coverage.py` (75 % overall)
 - [x] Doxygen comments on all public APIs (`WARN_IF_UNDOCUMENTED`, 0 warnings; CI fails on any)
 - [x] README: build, run, usage example
 
@@ -187,16 +187,35 @@ Feature set is frozen: no new engine features from here on, only the items below
 
 Required
 - [ ] Write the thesis text in the faculty's language and template, following [Thesis chapters](#thesis-chapters): theory with equations (impulse, SAT, fixed timestep), citations, numbered figures; reuse `docs/*.md` and the evaluation charts
-- [ ] E2 at 10k objects is noise (3.56 ± 1.89 ns): more iterations, or explain timer resolution in the text
-- [ ] E1: more runs (now 3); explain why batching gives 2× and not 100× using the CPU/GPU split table
-- [ ] Explain the low coverage of renderer (43 %), assets (48 %) and core (58 %): they need an OpenGL context
+- [x] E2 at 10k objects is noise (3.56 ± 1.89 ns): more iterations (200 million object updates per run; now ± 0.3 ns)
+- [x] E1: 10 runs per case; why batching gives 2–3× and not 100× is explained with the CPU/GPU split table (evaluation.md)
+- [x] Explain the low coverage of renderer (48 %), assets (50 %), debug (59 %) and core (63 %): they need an OpenGL context (in evaluation.md)
 - [ ] Check the faculty's rules on AI-assisted work and declare it if required
+
+From the pre-submission review (fix in this order; numbers in the docs only change in the last step)
+- [x] Bug: a box-shaped bullet tunnels through a thin wall (a circle stops); fix or limit the claim to circles, add a test
+- [x] Bug: a kinematic body never fires a static trigger; fix and add a test
+- [x] E2: add an ECS case with mixed/shuffled components (aligned pools are the best case); make the OOP baseline really virtual (several subclasses, not `final`); more iterations at 10k (the noise is too few iterations, not timer resolution)
+- [x] E4: towers with random x offsets, and tower height vs. solver iterations; measure bounce apex height instead of ½v² + gh per step (an integrator artefact)
+- [x] Tests that check their name: smallest pool leads the view, only the needed sparse page is allocated, a ball rolls without sliding, a tight apex tolerance; add two-body collisions and friction on a slope
+- [x] Rerun E1–E5, coverage and the test count at one commit; fix every quoted number, the E3 text and claims with no data behind them
+- [ ] Before hand-in: one more `scripts/bench_all.sh` on an otherwise idle machine (the last run was in a desktop session), then update the numbers in README, evaluation, ecs, physics and introduction
+
+From the second review (renderer, scene, debug, audio, assets, core and the game)
+- [x] Stomp judged by where the feet were before the contact, not the contact normal (a fast fall was a side hit in up to 29 % of landings)
+- [x] Stomp bounce and hit knockback no longer cut short like a released jump; no hits after the level ended in the same step
+- [x] Paused / game-over / level-clear screens draw a frozen interpolation, not one that moves with the frame rate
+- [x] Bullet claim limited to circles and non-rotating boxes (a rotating box or rotated wall can still be missed; a time-of-impact search would fix it)
+- [x] Docs no longer say the asset cache loads fonts and sounds; texture size checked against `GL_MAX_TEXTURE_SIZE`; font and shader-reload caveats documented
+- [x] `TileLayer::set` throws outside the layer in every build; negative particle area; texture lookups no longer touch the file system every frame
+- [x] Tests: a simulated jump instead of a formula, honest name for the inspector test
+- [ ] Not done (answers for the defense): `Scene::render` does not cull sprites outside the camera (tile layers do); changing a `Collider` rebuilds its shape and restarts its contacts; no tests of the game rules above the controller
 
 Stretch
 - [ ] External baselines: the same scene in Box2D (E3/E4) and the same update in EnTT (E2)
 - [ ] E1 on a second machine with a dedicated GPU
 - [ ] GL tests under Xvfb/llvmpipe (Docker image already has it) to raise renderer/assets coverage
-- [ ] Physics tests against analytic results: projectile range, box sliding on a slope with friction μ, momentum in elastic collisions
+- [ ] Physics tests against analytic results: projectile range (slope with friction μ and momentum/restitution in head-on collisions are done)
 
 Defense prep
 - [ ] Be able to derive the impulse formula, explain sparse-set cache locality and the timestep accumulator on a whiteboard

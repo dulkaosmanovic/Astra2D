@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Generates the assets of examples/platformer: sprite sheets, sounds and the Tiled levels.
 
+The game now uses human-made art and sound (scripts/build_runner_assets.py) and only the levels
+from this script; the generated pictures and sounds are kept for comparison.
+
 Everything is original and drawn or synthesized by this script (CC0, no third-party assets), with
 only the Python standard library:
 
