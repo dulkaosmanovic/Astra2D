@@ -76,6 +76,12 @@ struct Hazard {
     int frame = tile::kSpikes; ///< tile::kSpikes or tile::kLava (they hurt in different areas).
 };
 
+/// A box of plasma, in world coordinates.
+struct PlasmaPool {
+    glm::vec2 center{0.0F};      ///< Its middle.
+    glm::vec2 halfExtents{0.0F}; ///< Half its size.
+};
+
 /// One level. Rows count from the bottom, like astra2d::TileGrid, with the level's bottom-left
 /// corner at the world origin.
 struct Level {
@@ -105,6 +111,9 @@ struct Level {
     /// Number of things of @p kind.
     [[nodiscard]] int count(ThingKind kind) const;
 };
+
+/// The level's plasma as few boxes, from the bottom of each pool to the surface that is drawn.
+[[nodiscard]] std::vector<PlasmaPool> plasmaPools(const Level& level);
 
 /// Parses a text map (format in examples/assets/levels/level1.txt).
 /// @throws std::runtime_error with the line number if it is malformed, or if it has no player

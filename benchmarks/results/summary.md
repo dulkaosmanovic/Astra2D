@@ -81,8 +81,8 @@ Towers with random sideways offsets up to 0.050: towers still standing after the
 | part | files | code lines | comment lines | share of the engine |
 |---|---:|---:|---:|---:|
 | engine | 119 | 12,710 | 2,738 | 100 % |
-| tests | 41 | 6,644 | 346 | 52 % |
-| examples/platformer | 12 | 2,935 | 340 | 23 % |
+| tests | 41 | 6,657 | 346 | 52 % |
+| examples/platformer | 12 | 2,969 | 342 | 23 % |
 | examples/physics_playground | 1 | 570 | 47 | 4 % |
 | examples/coin_collector | 1 | 512 | 66 | 4 % |
 | examples/sandbox | 1 | 370 | 40 | 3 % |
@@ -111,7 +111,7 @@ Towers with random sideways offsets up to 0.050: towers still standing after the
 | ecs | Entity, each(), emplace(), remove(), tryGet(), view() |
 | ecs/physics | valid() |
 | ecs/physics/renderer | position() |
-| physics | BodyType, TileCollision, TileGrid, collisionGroups, withoutGroups |
+| physics | BodyType, TileCollision, TileGrid, TileRect, collisionGroups, mergeTiles, withoutGroups |
 | physics/renderer | stats() |
 | physics/scene | isGrounded(), rayCast() |
 | renderer | CameraFollow, CameraShake, Font, OrthographicCamera, ParticleEmitter, Renderer2D, SpriteAnimation, SpriteSheet, Texture2D, TextureFilter, TextureSettings, TextureWrap, TileLayer, addTrauma(), atlas(), drawQuad(), drawSprite(), drawTileLayer(), drawTiled(), frame(), measure(), pixelsPerUnit(), resetStats(), setBounds(), setPixelPerfect(), setPosition(), setViewportSize(), snap(), stream(), visibleMax(), visibleMin(), visibleSize(), withParallax() |

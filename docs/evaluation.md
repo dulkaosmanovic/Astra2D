@@ -223,11 +223,11 @@ against the engine's and lists the engine names and member functions it uses.
 | part | code lines | comment lines |
 |---|---:|---:|
 | engine (include/ + src/) | 12,710 | 2,738 |
-| unit tests | 6,644 | 346 |
-| platformer (the game) | 2,935 | 340 |
+| unit tests | 6,657 | 346 |
+| platformer (the game) | 2,969 | 342 |
 | other examples | 41 to 570 each | |
 
-**The game is 23 % of the engine's size.** It names 54 engine types and functions from all eight
+**The game is 23 % of the engine's size.** It names 56 engine types and functions from all eight
 modules: most from the scene (20: entities, components, the physics system, Tiled maps) and the
 renderer (13), and only a few from the lower layers (`Application`, `ActionMap`, `AudioEngine`,
 `AssetCache`). It also calls 81 engine member functions on the objects it holds (`registry()`,

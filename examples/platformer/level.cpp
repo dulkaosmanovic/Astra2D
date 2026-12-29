@@ -366,6 +366,27 @@ Level parseTextLevel(std::string_view text)
     return level;
 }
 
+std::vector<PlasmaPool> plasmaPools(const Level& level)
+{
+    constexpr float kSurface = 2.0F; // the art's waves start this far below the top of their tile
+    astra2d::TileGrid plasma{.width = level.width, .height = level.height, .tileSize = kTileSize};
+    for (const Hazard& hazard : level.hazards) {
+        if (hazard.frame == tile::kLava) {
+            plasma.set(hazard.x, hazard.y, astra2d::TileCollision::Solid);
+        }
+    }
+    std::vector<PlasmaPool> pools;
+    for (const astra2d::TileRect& r : astra2d::mergeTiles(plasma)) {
+        const bool surface = plasma.at(r.x, r.y + r.height) ==
+                             astra2d::TileCollision::Empty; // not under more plasma
+        const glm::vec2 corner = glm::vec2(r.x, r.y) * kTileSize;
+        const glm::vec2 size =
+            (glm::vec2(r.width, r.height) * kTileSize) - glm::vec2{0.0F, surface ? kSurface : 0.0F};
+        pools.push_back({.center = corner + (0.5F * size), .halfExtents = 0.5F * size});
+    }
+    return pools;
+}
+
 Level levelFromTiled(const astra2d::TiledMap& map)
 {
     if (map.tileSize != glm::ivec2(16)) {

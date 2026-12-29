@@ -187,6 +187,20 @@ TEST(PlatformerDressingTests, PlasmaIsDarkerTheDeeperAndShowsAroundPillars)
     EXPECT_EQ(level.hazards.size(), 20U);
 }
 
+TEST(PlatformerLevelTests, PlasmaPoolsAreWholeBoxesUpToTheirSurface)
+{
+    const Level level = platformer::parseTextLevel(
+        "map:\nP.......F\n#..TTT..#\n#LLTTTLL#\n#LLTTTLL#\n#LLTTTLL#\n#########\n");
+    const auto pools = platformer::plasmaPools(level);
+    ASSERT_EQ(pools.size(), 2U); // one on each side of the pillar
+    for (const platformer::PlasmaPool& pool : pools) {
+        EXPECT_EQ(pool.halfExtents, glm::vec2(16.0F, 23.0F)); // 2 x 3 tiles less the 2 above it
+        EXPECT_FLOAT_EQ(pool.center.y, 16.0F + 23.0F);
+    }
+    EXPECT_FLOAT_EQ(pools[0].center.x, 32.0F);
+    EXPECT_FLOAT_EQ(pools[1].center.x, 112.0F);
+}
+
 TEST(PlatformerDressingTests, LedgesHaveEndsAndBridgesARope)
 {
     const Level level = platformer::parseTextLevel("map:\nP....F\n......\n.----.\n######\n");

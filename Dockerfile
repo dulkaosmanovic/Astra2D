@@ -11,11 +11,12 @@
 # See scripts/docker-entrypoint.sh for all commands. OpenGL works without a GPU through Mesa's
 # llvmpipe software renderer on an Xvfb virtual display.
 
-FROM archlinux:base-devel
+FROM archlinux:base-devel-20261101.0.620205
 
 # Arch is a rolling release. Pinning the package mirror to a dated snapshot of the Arch Linux Archive
 # makes the image reproducible: the same compiler and library versions on every build.
-# Bump the date to update all tools at once.
+# Bump the date to update all tools at once, together with the image above (a newer image may not
+# downgrade to an older snapshot) and .github/workflows/ci.yml.
 ARG ARCH_SNAPSHOT=2026/11/02
 
 RUN echo "Server = https://archive.archlinux.org/repos/${ARCH_SNAPSHOT}/\$repo/os/\$arch" \

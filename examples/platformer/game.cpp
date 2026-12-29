@@ -838,8 +838,9 @@ private:
             return;
         }
         // Plasma (the pack's lava) costs a life and goes back to the last checkpoint, like a fall:
-        // a wide or deep pool has no edge to be thrown back onto.
-        if (m_hazardContacts > 0) {
+        // a wide or deep pool has no edge to be thrown back onto. Not while standing: landing on
+        // the rock beside a pool, a fast fall sinks below its surface for a step.
+        if (m_hazardContacts > 0 && !player.grounded) {
             player.invulnerable = 0.0F; // also right after another hit
             hurt({0.0F, 0.0F});
             m_hazardContacts = 0; // left behind
@@ -1197,9 +1198,7 @@ private:
         registry.emplace<astra2d::TilemapCollider>(
             planks,
             astra2d::TilemapCollider{.grid = m_level.platforms, .category = kPlatformGroup});
-        for (const Hazard& hazard : m_level.hazards) {
-            spawnHazard(hazard);
-        }
+        spawnHazards();
         for (const Thing& thing : m_level.things) {
             spawn(thing);
         }
@@ -1259,9 +1258,12 @@ private:
         case ThingKind::Coin:
             registry.emplace<Coin>(spawnAnimated("coin", at, m_spinAnimation, 1, &m_tiles));
             break;
-        case ThingKind::Heart:
-            registry.emplace<HeartPickup>(spawnAnimated("energy cell", at, m_lifeAnimation, 1));
+        case ThingKind::Heart: {
+            const Entity cell = spawnAnimated("energy cell", at, m_lifeAnimation, 1);
+            registry.emplace<HeartPickup>(cell);
+            registry.get<astra2d::Collider>(cell) = trigger({7.0F, 10.0F}, {0.0F, 2.0F});
             break;
+        }
         case ThingKind::Crawler: {
             const EnemyKind& kind = kEnemies[zoneIndex()].crawler;
             spawnWalker(spawnAnimated("crawler", at + glm::vec2{0.0F, kind.lift},
@@ -1297,14 +1299,14 @@ private:
         case ThingKind::Checkpoint: {
             const Entity checkpoint = spawnAnimated("checkpoint", at, m_checkpointAnimation, 1);
             registry.emplace<Checkpoint>(checkpoint);
-            registry.get<astra2d::Collider>(checkpoint) = trigger({6.0F, 12.0F}, {0.0F, 4.0F});
+            registry.get<astra2d::Collider>(checkpoint) = trigger({9.0F, 9.0F}, {0.0F, 1.0F});
             break;
         }
         case ThingKind::Goal: {
             if (!m_level.message.empty()) { // a computer that points the way
                 const Entity computer = spawnAnimated("computer", at, m_computerAnimation, 1);
                 registry.emplace<Computer>(computer);
-                registry.get<astra2d::Collider>(computer) = trigger({10.0F, 10.0F}, {0.0F, 2.0F});
+                registry.get<astra2d::Collider>(computer) = trigger({14.0F, 18.0F}, {0.0F, 10.0F});
                 break;
             }
             const Entity goal = spawnAnimated("pod", at, m_podAnimation, 1);
@@ -1315,14 +1317,14 @@ private:
             m_scene.setParent(exhaust, goal);
             registry.get<astra2d::SpriteRenderer>(exhaust).visible = false;
             registry.emplace<Goal>(goal, Goal{.base = at, .exhaust = exhaust});
-            registry.get<astra2d::Collider>(goal) = trigger({10.0F, 14.0F}, {0.0F, 6.0F});
+            registry.get<astra2d::Collider>(goal) = trigger({12.0F, 18.0F}, {0.0F, 10.0F});
             break;
         }
         }
     }
 
     // An entity with a sprite playing @p animation from @p sheet (astronaut.png unless given) and,
-    // for pickups, a small trigger (changed or replaced by the caller where needed).
+    // for orbs, a trigger of their size (changed or replaced by the caller where needed).
     Entity spawnAnimated(std::string_view name, glm::vec2 position,
                          const astra2d::SpriteAnimation& animation, int layer,
                          const astra2d::SpriteSheet* sheet = nullptr)
@@ -1336,7 +1338,7 @@ private:
             .emplace<astra2d::Animator>(
                 entity, astra2d::Animator{.sheet = sheet != nullptr ? sheet : &m_big})
             .player.play(animation);
-        registry.emplace<astra2d::Collider>(entity, trigger({5.0F, 6.0F}));
+        registry.emplace<astra2d::Collider>(entity, trigger({6.0F, 6.0F}));
         return entity;
     }
 
@@ -1395,17 +1397,24 @@ private:
             entity, astra2d::SpriteRenderer{.sprite = m_big.frame(kDrone), .size = kBigSize});
     }
 
-    void spawnHazard(const Hazard& hazard)
+    // Drawn as tiles, so only the triggers are entities.
+    void spawnHazards()
     {
-        // Spikes hurt in their lower half, lava below its surface. Drawn as tiles, so only the
-        // trigger is an entity.
-        const Entity entity =
-            m_scene.createEntity("hazard", m_level.cellCenter(hazard.x, hazard.y));
-        m_scene.registry().emplace<HazardTile>(entity);
-        m_scene.registry().emplace<astra2d::Collider>(
-            entity, hazard.frame == tile::kLava
-                        ? trigger({8.0F, 5.0F}, {0.0F, -3.0F}, kHazardGroup)
-                        : trigger({6.5F, 3.0F}, {0.0F, -5.0F}, kHazardGroup));
+        const auto spawnTrigger = [this](std::string_view name, glm::vec2 at,
+                                         const astra2d::Collider& collider) {
+            const Entity entity = m_scene.createEntity(name, at);
+            m_scene.registry().emplace<HazardTile>(entity);
+            m_scene.registry().emplace<astra2d::Collider>(entity, collider);
+        };
+        for (const PlasmaPool& pool : plasmaPools(m_level)) {
+            spawnTrigger("plasma", pool.center, trigger(pool.halfExtents, {}, kHazardGroup));
+        }
+        for (const Hazard& hazard : m_level.hazards) {
+            if (hazard.frame == tile::kSpikes) { // they hurt in their lower half
+                spawnTrigger("spikes", m_level.cellCenter(hazard.x, hazard.y),
+                             trigger({6.5F, 3.0F}, {0.0F, -5.0F}, kHazardGroup));
+            }
+        }
     }
 
     // A one-shot animation (sparkle, dust) that the Scene removes when it ends.

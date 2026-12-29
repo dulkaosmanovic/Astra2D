@@ -58,7 +58,9 @@ ecs/physics/renderer,position,member,astra2d/ecs/sparse_set.hpp astra2d/physics/
 physics,BodyType,name,astra2d/physics/world.hpp
 physics,TileCollision,name,astra2d/physics/tilemap.hpp
 physics,TileGrid,name,astra2d/physics/tilemap.hpp
+physics,TileRect,name,astra2d/physics/tilemap.hpp
 physics,collisionGroups,name,astra2d/physics/world.hpp
+physics,mergeTiles,name,astra2d/physics/tilemap.hpp
 physics,withoutGroups,name,astra2d/physics/world.hpp
 physics/renderer,stats,member,astra2d/physics/world.hpp astra2d/renderer/renderer2d.hpp
 physics/scene,isGrounded,member,astra2d/physics/world.hpp astra2d/scene/physics_system.hpp

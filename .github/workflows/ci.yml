@@ -84,11 +84,12 @@ jobs:
           path: build/meson-logs/
 
   # clang-format output changes between versions, so the lint job uses the same Arch Linux package
-  # snapshot as the Dockerfile (keep ARCH_SNAPSHOT in sync) instead of Ubuntu's older LLVM.
+  # snapshot as the Dockerfile instead of Ubuntu's older LLVM. The image is pinned to the same week:
+  # a newer one may not downgrade to the snapshot. Change both together, here and in the Dockerfile.
   lint:
     name: clang-format + clang-tidy
     runs-on: ubuntu-24.04
-    container: archlinux:base-devel
+    container: archlinux:base-devel-20261101.0.620205
     env:
       ARCH_SNAPSHOT: 2026/11/02
     steps:

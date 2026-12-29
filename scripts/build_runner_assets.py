@@ -281,15 +281,16 @@ def union_bounds(images):
             max(b[2] for b in boxes), max(b[3] for b in boxes))
 
 
-def animate(sheet, first, images, feet_row=FEET, flip=False, tint=None):
+def animate(sheet, first, images, feet_row=FEET, flip=False, tint=None, shift=(0, 0)):
     """Draws the frames of an animation into frames @p first, @p first + 1, ... all at the same
     place: the art of all of them together centred, standing on @p feet_row (None: centred
-    vertically), so nothing jitters from one frame to the next."""
+    vertically), so nothing jitters from one frame to the next. @p shift moves it all, for art whose
+    body is not in its middle."""
     x0, y0, x1, y1 = union_bounds(images)
     x = (sheet.w - (x1 - x0)) // 2 - x0
     y = (sheet.h - (y1 - y0)) // 2 - y0 if feet_row is None else feet_row + 1 - y1
     for index, img in enumerate(images):
-        paste(sheet, first + index, img, x, y, flip, tint)
+        paste(sheet, first + index, img, x + shift[0], y + shift[1], flip, tint)
 
 
 def enemy(name, width):
@@ -299,6 +300,11 @@ def enemy(name, width):
 # Each zone's enemies (crawler: can be stomped; flyer; spiker: can only be shot), as all the frames
 # of their animation and whether the pack draws them facing left. All of them at most 8 frames;
 # sprites.hpp (kEnemies) has the same frame counts. Not every zone has every kind.
+# A flyer's wings and tail reach further to one side: its shift puts the body in the middle of the
+# frame, where its collider is whichever way it faces.
+FLYER_SHIFT = {"surface": (-4, -3), "caves": (4, 2)}
+
+
 def enemies():
     return {
         # Ruins: skeletons of earlier explorers and bats.
@@ -366,7 +372,7 @@ def make_big():
     # computer.
     animate(s, 46, frames(sprite("Fx/Spritesheets/explosion.png"), 32), None)
     stand(s, 50, sprite("Props/Sprites/console.png"))
-    for zone, kinds in enumerate(enemies().values()):
+    for zone, (name, kinds) in enumerate(enemies().items()):
         base = 56 + 24 * zone
         for offset, kind, feet in ((0, "crawler", FEET), (8, "flyer", None), (16, "spiker", FEET)):
             if kind not in kinds:
@@ -379,7 +385,8 @@ def make_big():
                 # game draws it that much higher (kEnemies' lift in game.cpp: 5).
                 feet = y1 - y0 - 1
                 assert feet == FEET + 5, kind
-            animate(s, base + offset, images, feet, flip=faces_left)
+            shift = FLYER_SHIFT[name] if kind == "flyer" else (0, 0)
+            animate(s, base + offset, images, feet, flip=faces_left, shift=shift)
     return s
 
 

@@ -64,14 +64,14 @@ struct ZoneEnemies {
     EnemyKind crawler, flyer, spiker;
 };
 inline constexpr std::array<ZoneEnemies, 3> kEnemies = {{
-    {.crawler = {.frames = 8, .frameTime = 0.1F, .halfExtents = {6.0F, 12.0F}}, // skeleton
-     .flyer = {.frames = 5, .frameTime = 0.1F, .halfExtents = {8.0F, 10.0F}},   // bat
+    {.crawler = {.frames = 8, .frameTime = 0.1F, .halfExtents = {7.0F, 13.0F}}, // skeleton
+     .flyer = {.frames = 5, .frameTime = 0.1F, .halfExtents = {9.0F, 10.0F}},   // bat
      .spiker = {}},
-    {.crawler = {.frames = 5, .frameTime = 0.12F, .halfExtents = {9.0F, 8.0F}}, // slime
-     .flyer = {.frames = 4, .frameTime = 0.1F, .halfExtents = {10.0F, 8.0F}},   // fly-eye
+    {.crawler = {.frames = 5, .frameTime = 0.12F, .halfExtents = {9.0F, 10.0F}}, // slime
+     .flyer = {.frames = 4, .frameTime = 0.1F, .halfExtents = {9.0F, 10.0F}},    // fly-eye
      .spiker = {.frames = 3,
                 .frameTime = 0.2F,
-                .halfExtents = {14.0F, 15.0F},
+                .halfExtents = {15.0F, 19.0F},
                 .lift = 5.0F}}, // crystal snail: 45 high, 5 more than a frame holds
     {.crawler = {.frames = 6, .frameTime = 0.1F, .halfExtents = {12.0F, 9.0F}}, // crab
      .flyer = {},
