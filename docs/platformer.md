@@ -29,7 +29,7 @@ the game makes. The game's own rules (movement tuning, enemies, levels) are in t
 
 <div class="astra-summary"><b>In short</b>
 <ul>
-<li>2,969 lines of game code on top of the engine, 23 % of the engine's size (@ref evaluation "E5"); it names 56 engine types and functions from all eight modules and calls 81 engine member functions.</li>
+<li>2,971 lines of game code on top of the engine, 23 % of the engine's size (@ref evaluation "E5"); it names 56 engine types and functions from all eight modules and calls 81 engine member functions.</li>
 <li>The game is an <code>Application</code>, its objects are entities in a <code>Scene</code>, its logic is Scene systems, and it reacts to physics through signals.</li>
 <li>The parts without OpenGL (level loading, choosing tiles, movement rules) are unit-tested.</li>
 </ul></div>
@@ -39,7 +39,7 @@ the game makes. The game's own rules (movement tuning, enemies, levels) are in t
 | File | Lines | What |
 |---|---|---|
 | `main.cpp`, `game.hpp` | 93 | Entry point: reads the level number, runs the game |
-| `game.cpp` | 2,137 | The `Application`: entities, systems, physics events, camera, drawing, HUD, sound |
+| `game.cpp` | 2,140 | The `Application`: entities, systems, physics events, camera, drawing, HUD, sound |
 | `components.hpp` | 92 | The game's own components, as plain data |
 | `sprites.hpp` | 97 | The frames of the sprite sheets and each zone's enemies |
 | `level.hpp/.cpp` | 576 | Levels as data: text maps and Tiled maps into tile grids and spawn points |

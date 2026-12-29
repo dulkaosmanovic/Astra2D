@@ -25,7 +25,7 @@ text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 <text class="ink" x="410.7" y="104" font-size="12">6,657</text>
 <text class="ink2" x="182" y="126" font-size="12" text-anchor="end">platformer</text>
 <path class="f1" d="M190 115 h91.8 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 h-91.8 Z"/>
-<text class="ink" x="291.8" y="126" font-size="12">2,969</text>
+<text class="ink" x="291.8" y="126" font-size="12">2,971</text>
 <text class="ink2" x="182" y="148" font-size="12" text-anchor="end">physics_playground</text>
 <path class="f1" d="M190 137 h14.4 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 h-14.4 Z"/>
 <text class="ink" x="214.4" y="148" font-size="12">570</text>

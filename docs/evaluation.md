@@ -224,7 +224,7 @@ against the engine's and lists the engine names and member functions it uses.
 |---|---:|---:|
 | engine (include/ + src/) | 12,710 | 2,738 |
 | unit tests | 6,657 | 346 |
-| platformer (the game) | 2,969 | 342 |
+| platformer (the game) | 2,971 | 343 |
 | other examples | 41 to 570 each | |
 
 **The game is 23 % of the engine's size.** It names 56 engine types and functions from all eight

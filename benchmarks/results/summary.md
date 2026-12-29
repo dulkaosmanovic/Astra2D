@@ -82,7 +82,7 @@ Towers with random sideways offsets up to 0.050: towers still standing after the
 |---|---:|---:|---:|---:|
 | engine | 119 | 12,710 | 2,738 | 100 % |
 | tests | 41 | 6,657 | 346 | 52 % |
-| examples/platformer | 12 | 2,969 | 342 | 23 % |
+| examples/platformer | 12 | 2,971 | 343 | 23 % |
 | examples/physics_playground | 1 | 570 | 47 | 4 % |
 | examples/coin_collector | 1 | 512 | 66 | 4 % |
 | examples/sandbox | 1 | 370 | 40 | 3 % |

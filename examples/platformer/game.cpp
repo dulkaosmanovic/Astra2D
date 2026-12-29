@@ -77,6 +77,8 @@ constexpr float kFlyerRange = 3.0F * kTileSize; // flies this far to each side o
 constexpr float kFlyerBob = 6.0F;               // and this far up and down
 constexpr glm::vec2 kPlatformTravel{4.0F * kTileSize, 0.0F};
 constexpr glm::vec2 kLiftTravel{0.0F, 4.0F * kTileSize};
+// A drone's tip hangs 7 below its tile, so it flies higher: 3 clear of the ground below.
+constexpr float kDroneRise = 10.0F;
 constexpr float kMoverPeriod = 4.0F;     // seconds there and back
 constexpr float kBarrierPeriod = 3.0F;   // a force field is on, then off, in this many seconds
 constexpr float kBarrierOnTime = 1.6F;   // of which it is on this long
@@ -1380,6 +1382,7 @@ private:
     // can drop through it too).
     void spawnMover(glm::vec2 position, glm::vec2 travel)
     {
+        position.y += kDroneRise;
         const Entity entity = m_scene.createEntity("drone", position);
         auto& registry = m_scene.registry();
         registry.emplace<Mover>(entity, Mover{.origin = position, .travel = travel});
