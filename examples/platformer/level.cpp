@@ -35,6 +35,7 @@ constexpr bool isSolidFrame(int frame)
     case tile::kBasalt:
     case tile::kMossTop:
     case tile::kMoss:
+    case tile::kPillar:
         return true;
     default:
         return false;
@@ -58,7 +59,7 @@ constexpr std::array<ThingCode, 11> kThingCodes = {{
     {.symbol = 'e', .name = "crawler", .kind = ThingKind::Crawler},
     {.symbol = 'v', .name = "flyer", .kind = ThingKind::Flyer},
     {.symbol = 'k', .name = "spiker", .kind = ThingKind::Spiker},
-    {.symbol = 'j', .name = "spring", .kind = ThingKind::Spring},
+    {.symbol = 'Z', .name = "barrier", .kind = ThingKind::Barrier},
     {.symbol = 'H', .name = "heart", .kind = ThingKind::Heart},
     {.symbol = 'M', .name = "platform", .kind = ThingKind::Platform},
     {.symbol = 'V', .name = "lift", .kind = ThingKind::Lift},
@@ -93,7 +94,7 @@ private:
 
 // The tile drawn for character (x, y) of a text map (y from the top): ground gets grass where
 // nothing is on top of it, with edges where it ends. Same as choose_tile() in
-// scripts/generate_platformer_assets.py, which makes the Tiled levels.
+// scripts/generate_levels.py, which makes the Tiled levels.
 int textTile(const TextGrid& grid, int x, int y)
 {
     switch (grid.at(x, y)) {
@@ -127,54 +128,14 @@ int textTile(const TextGrid& grid, int x, int y)
         return tile::kCrate;
     case 'B':
         return tile::kBrick;
+    case 'T':
+        return tile::kPillar;
+    case 'h':
+        return tile::kLadder;
     case 'L':
         return tile::kLava;
     case '~':
         return tile::kCloud;
-    default:
-        return tile::kNone;
-    }
-}
-
-int decorTile(char c)
-{
-    switch (c) {
-    case 'b':
-        return tile::kBush;
-    case 'f':
-        return tile::kFlower;
-    case 'r':
-        return tile::kRock;
-    case 's':
-        return tile::kSign;
-    case 'c':
-        return tile::kCrystal;
-    case 'u':
-        return tile::kMushroom;
-    case 'g':
-        return tile::kTuft;
-    case 't':
-        return tile::kScorchedFlowers;
-    case 'y':
-        return tile::kPine;
-    case 'a':
-        return tile::kAlienPlant;
-    case 'd':
-        return tile::kDish;
-    case 'q':
-        return tile::kGeode;
-    case 'p':
-        return tile::kPuffballs;
-    case 'w':
-        return tile::kCloudShrub;
-    case 'l':
-        return tile::kBellFlower;
-    case 'x':
-        return tile::kCharredTree;
-    case 'n':
-        return tile::kAshGrass;
-    case 'm':
-        return tile::kMagmaBoulder;
     default:
         return tile::kNone;
     }
@@ -185,15 +146,26 @@ Level emptyLevel(int width, int height)
     Level level;
     level.width = width;
     level.height = height;
-    for (astra2d::TileLayer* layer : {&level.ground, &level.decor}) {
-        *layer = {.width = width, .height = height, .tileSize = kTileSize};
-    }
+    level.ground = {.width = width, .height = height, .tileSize = kTileSize};
     for (astra2d::TileGrid* grid : {&level.solid, &level.platforms}) {
         grid->width = width;
         grid->height = height;
         grid->tileSize = kTileSize;
     }
     return level;
+}
+
+// The top of a ladder is a one-way platform, to stand on and to climb onto.
+void addLadderTops(Level& level)
+{
+    for (int y = 0; y < level.height; ++y) {
+        for (int x = 0; x < level.width; ++x) {
+            if (level.ground.at(x, y) == tile::kLadder &&
+                level.ground.at(x, y + 1) != tile::kLadder) {
+                level.platforms.set(x, y, astra2d::TileCollision::OneWay);
+            }
+        }
+    }
 }
 
 void validate(const Level& level)
@@ -224,6 +196,7 @@ std::string trim(std::string_view text)
 struct TextMap {
     std::string name;
     std::string hint;
+    std::string message;
     std::vector<std::string> rows;
     std::vector<int> rowLines; // line number of each row, for errors
 };
@@ -243,6 +216,8 @@ void readHeaderLine(const std::string& line, int number, TextMap& map, bool& inM
         map.name = std::move(value);
     } else if (key == "hint") {
         map.hint = std::move(value);
+    } else if (key == "message") {
+        map.message = std::move(value);
     } else {
         fail(std::format("line {}: unknown key '{}'", number, key));
     }
@@ -288,14 +263,12 @@ void addTextCell(Level& level, const TextGrid& grid, int x, int row, int line)
     const int y = grid.height() - 1 - row; // the first row is the top one
     const char c = grid.at(x, row);
     const int frame = textTile(grid, x, row);
-    const int decor = decorTile(c);
     const auto* const thing = std::ranges::find(kThingCodes, c, &ThingCode::symbol);
     const bool isThing = thing != kThingCodes.end();
-    if (frame == tile::kNone && decor == tile::kNone && !isThing && c != '.' && c != ' ') {
+    if (frame == tile::kNone && !isThing && c != '.' && c != ' ') {
         fail(std::format("line {}, column {}: unknown tile '{}'", line, x + 1, c));
     }
     level.ground.set(x, y, frame);
-    level.decor.set(x, y, decor);
     if (isSolidFrame(frame)) {
         level.solid.set(x, y, astra2d::TileCollision::Solid);
     } else if (isOneWayFrame(frame)) {
@@ -357,6 +330,19 @@ glm::vec2 Level::playerStart() const
     return it != things.end() ? it->position : glm::vec2(0.0F);
 }
 
+std::optional<glm::vec2> Level::groundAt(int x) const
+{
+    using astra2d::TileCollision;
+    for (int y = 1; y < height; ++y) {
+        const bool below = solid.at(x, y - 1) != TileCollision::Empty ||
+                           platforms.at(x, y - 1) != TileCollision::Empty;
+        if (below && solid.at(x, y) == TileCollision::Empty) {
+            return cellCenter(x, y);
+        }
+    }
+    return std::nullopt;
+}
+
 int Level::count(ThingKind kind) const
 {
     return static_cast<int>(std::ranges::count(things, kind, &Thing::kind));
@@ -369,11 +355,13 @@ Level parseTextLevel(std::string_view text)
     Level level = emptyLevel(grid.width(), grid.height());
     level.name = map.name;
     level.hint = map.hint;
+    level.message = map.message;
     for (int row = 0; row < grid.height(); ++row) {
         for (int x = 0; x < grid.width(); ++x) {
             addTextCell(level, grid, x, row, map.rowLines[static_cast<std::size_t>(row)]);
         }
     }
+    addLadderTops(level);
     validate(level);
     return level;
 }
@@ -390,6 +378,7 @@ Level levelFromTiled(const astra2d::TiledMap& map)
     Level level = emptyLevel(map.width, map.height);
     level.name = map.properties.string("name", "Untitled");
     level.hint = map.properties.string("hint");
+    level.message = map.properties.string("message");
 
     const auto only = [](astra2d::TileCollision kind) {
         return [kind](const astra2d::TiledTile& t) {
@@ -403,30 +392,10 @@ Level levelFromTiled(const astra2d::TiledMap& map)
 
     level.ground = astra2d::makeTileLayer(map, *ground, kTileSize);
     readTiledHazards(map, *ground, level);
-    if (const auto* decor = map.tileLayer("decor")) {
-        level.decor = astra2d::makeTileLayer(map, *decor, kTileSize);
-    }
     readTiledObjects(map, level);
+    addLadderTops(level);
     validate(level);
     return level;
-}
-
-void autotile(Level& level)
-{
-    const auto solid = [&](int x, int y) {
-        const bool outside = x < 0 || y < 0 || x >= level.width || y >= level.height;
-        return outside || level.solid.at(x, y) == astra2d::TileCollision::Solid;
-    };
-    for (int y = 0; y < level.height; ++y) {
-        for (int x = 0; x < level.width; ++x) {
-            if (level.solid.at(x, y) != astra2d::TileCollision::Solid) {
-                continue;
-            }
-            const int mask = (solid(x, y + 1) ? 1 : 0) + (solid(x + 1, y) ? 2 : 0) +
-                             (solid(x, y - 1) ? 4 : 0) + (solid(x - 1, y) ? 8 : 0);
-            level.ground.set(x, y, tile::kRockSides + mask);
-        }
-    }
 }
 
 Level loadLevel(const std::filesystem::path& file)

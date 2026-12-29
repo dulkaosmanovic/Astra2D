@@ -160,14 +160,14 @@ Required
 - [x] Original platformer in `examples/platformer` (*Astra Run*), using only `include/astra2d/`
 - [x] Player controller (run, jump, jump cut), animated sprites, camera follow (look-ahead, pixel-perfect)
 - [x] One complete level loaded from a simple text/ASCII map file (`levels/level1.txt`)
-- [x] Collectibles (coins), hazards (spikes, lava) and an enemy type (crawler, stomped from above), win (flag after level 3) / lose (hearts) condition, checkpoints
-- [x] Original or CC0-licensed assets only (`scripts/generate_platformer_assets.py`: art, sounds, music)
+- [x] Collectibles (energy orbs), hazards (plasma, force fields) and enemies (crawlers, flyers, spikers; stomped or shot), win (the escape pod in level 3) / lose (lives) condition, checkpoints
+- [x] Original or CC0-licensed assets only (`examples/assets/third_party/`, arranged by `scripts/build_runner_assets.py`)
 
 Stretch
 - [x] Coyote time and jump buffering (`JumpController`, unit-tested)
 - [x] Tiled JSON level loading (`loadTiledMap`, external tilesets, `makeTileGrid`), more levels (3)
 - [x] Audio (miniaudio, `AudioEngine`): jump, pickup, stomp, hurt, music
-- [x] HUD with text (hearts, coins, time, level banner, title / pause / game over / victory screens)
+- [x] HUD with text (lives, orbs, time, level banner, title / pause / game over / victory screens)
 
 ## 8. Evaluation & documentation
 

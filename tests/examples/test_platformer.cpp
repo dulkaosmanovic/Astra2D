@@ -2,6 +2,7 @@
 // shipped levels themselves), and the movement rules with coyote time and jump buffering.
 
 #include "../../examples/platformer/controller.hpp"
+#include "../../examples/platformer/dressing.hpp"
 #include "../../examples/platformer/level.hpp"
 
 #include <astra2d/scene/tiled_map.hpp>
@@ -11,8 +12,10 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 
@@ -20,6 +23,7 @@ using platformer::JumpController;
 using platformer::Level;
 using platformer::MoveTuning;
 using platformer::ThingKind;
+namespace art = platformer::art;
 namespace tile = platformer::tile;
 
 namespace {
@@ -29,6 +33,7 @@ constexpr float kDt = 1.0F / 60.0F;
 const char* const kSmallLevel = R"(; a comment
 name: Test Hills
 hint: jump!
+message: go on
 map:
 ...o.....
 .P...-e.F
@@ -55,6 +60,7 @@ TEST(PlatformerLevelTests, ParsesATextLevel)
     const Level level = platformer::parseTextLevel(kSmallLevel);
     EXPECT_EQ(level.name, "Test Hills");
     EXPECT_EQ(level.hint, "jump!");
+    EXPECT_EQ(level.message, "go on");
     EXPECT_EQ(level.width, 9);
     EXPECT_EQ(level.height, 3);
     EXPECT_EQ(level.size(), glm::vec2(9.0F * 16.0F, 3.0F * 16.0F));
@@ -80,27 +86,139 @@ TEST(PlatformerLevelTests, ParsesATextLevel)
     EXPECT_EQ(level.count(ThingKind::Goal), 1);
 }
 
-TEST(PlatformerLevelTests, AutotileShowsTheRockEdgesWhereNothingSolidIsNext)
+TEST(PlatformerLevelTests, FindsTheGroundOfAColumn)
 {
-    // A floating block of two rows and a ground row; the level's edges count as solid.
-    Level level = platformer::parseTextLevel("map:\n.P....F\n..###..\n..###..\n.......\n######.\n");
-    platformer::autotile(level);
-    constexpr int kN = 1;
-    constexpr int kE = 2;
-    constexpr int kS = 4;
-    constexpr int kW = 8;
-    const auto rock = [](int mask) { return tile::kRockSides + mask; };
-    EXPECT_EQ(level.ground.at(2, 3), rock(kE + kS));      // the block's top-left corner
-    EXPECT_EQ(level.ground.at(3, 3), rock(kE + kS + kW)); // its top edge
-    EXPECT_EQ(level.ground.at(4, 2), rock(kN + kW));      // its bottom-right corner
-    EXPECT_EQ(level.ground.at(0, 0), rock(kE + kS + kW)); // ground: the level's edge is solid
-    EXPECT_EQ(level.ground.at(5, 0), rock(kS + kW));      // the ground's right end
-    EXPECT_EQ(level.ground.at(6, 0), tile::kNone);        // not solid: untouched
+    const Level level = platformer::parseTextLevel(kSmallLevel);
+    EXPECT_EQ(level.groundAt(0), level.cellCenter(0, 1)); // on the ground
+    EXPECT_EQ(level.groundAt(5), level.cellCenter(5, 2)); // on the plank, above the spikes
+    EXPECT_EQ(level.groundAt(9), std::nullopt);           // outside the level
+}
+
+TEST(PlatformerDressingTests, RockHasOneOutlineFromItsSurfaceToItsUnderside)
+{
+    const Level level = platformer::parseTextLevel(
+        "map:\nP..........F\n.##########.\n.##########.\n.##########.\n.##########.\n"
+        ".##########.\n............\n");
+    const auto ground = platformer::dress(level, {}).ground;
+    EXPECT_EQ(ground.at(0, 5), tile::kNone);
+    EXPECT_EQ(ground.at(1, 5), art::kTopEnds); // the sides start at the surface
+    EXPECT_EQ(ground.at(10, 5), art::kTopEnds + 1);
+    EXPECT_EQ(ground.at(1, 4), art::kTopEnds + 2);
+    EXPECT_EQ(ground.at(10, 4), art::kTopEnds + 3);
+    EXPECT_EQ(ground.at(4, 5), art::kTop + 4); // by column, 8 of them
+    EXPECT_EQ(ground.at(9, 5), art::kTop + 1);
+    EXPECT_EQ(ground.at(5, 4), art::kLow + 5);
+    EXPECT_EQ(ground.at(1, 3), art::kLeft); // its picture starts below the surface
+    EXPECT_EQ(ground.at(2, 3), art::kLeft + 1);
+    EXPECT_EQ(ground.at(10, 3), art::kRight);
+    EXPECT_EQ(ground.at(9, 3), art::kRight + 1);
+    EXPECT_EQ(ground.at(1, 2), art::kLeft + 2);
+    EXPECT_EQ(ground.at(5, 3), art::kBody + (art::kColumns * 3) + 5);
+    EXPECT_EQ(ground.at(1, 1), art::kCorners);
+    EXPECT_EQ(ground.at(10, 1), art::kCorners + 1);
+    EXPECT_EQ(ground.at(4, 1), art::kUnder + 4);
+}
+
+TEST(PlatformerDressingTests, TheLevelsEdgesAreRock)
+{
+    const Level level = platformer::parseTextLevel("map:\n#P..F#\n######\n######\n######\n");
+    const auto ground = platformer::dress(level, {}).ground;
+    EXPECT_EQ(ground.at(0, 3), art::kRight); // a wall up to the level's top has no surface
+    EXPECT_EQ(ground.at(1, 2), art::kTop + 1);
+    EXPECT_EQ(ground.at(0, 0), art::kBody + (art::kColumns * 3)); // and no side at the level's
+}
+
+TEST(PlatformerDressingTests, TheGroundsSurfaceGoesOnUnderWhatStandsOnIt)
+{
+    // A wall 11 wide: the surface goes 2 tiles under it from each side.
+    const Level wall = platformer::parseTextLevel(
+        "map:\nP...........F..\n..###########..\n..###########..\n..###########..\n"
+        "..###########..\n###############\n###############\n###############\n");
+    const auto ground = platformer::dress(wall, {}).ground;
+    EXPECT_EQ(ground.at(1, 2), art::kTop + 1);
+    EXPECT_EQ(ground.at(2, 2), art::kJoint);
+    EXPECT_EQ(ground.at(3, 2), art::kJoint + 1);
+    EXPECT_EQ(ground.at(12, 2), art::kJoint + 2);
+    EXPECT_EQ(ground.at(11, 2), art::kJoint + 3);
+    EXPECT_EQ(ground.at(2, 1), art::kJoint + 4);
+    EXPECT_GE(ground.at(7, 2), art::kBody);
+    EXPECT_LT(ground.at(7, 2), art::kLeft);
+    // A small block: it goes on all the way, and the block's one row of side is a plain one.
+    const Level block = platformer::parseTextLevel(
+        "map:\nP.....F.\n..####..\n..####..\n..####..\n########\n########\n########\n");
+    const auto under = platformer::dress(block, {.slabFloors = true}).ground;
+    EXPECT_EQ(under.at(3, 2), art::kTop + 3);
+    EXPECT_EQ(under.at(3, 1), art::kLow + 3);
+    EXPECT_EQ(under.at(2, 3), art::kLeft + 4);
+    // Without slabs, block and ground are one rock: the surface ends under it.
+    const auto rock = platformer::dress(block, {}).ground;
+    EXPECT_EQ(rock.at(2, 2), art::kJoint);
+    EXPECT_EQ(rock.at(3, 2), art::kJoint + 1);
+}
+
+TEST(PlatformerDressingTests, APlasmaPitsWallsArePlainBelowTheSurface)
+{
+    const Level level =
+        platformer::parseTextLevel("map:\nP......F\n###LL###\n###LL###\n###LL###\n########\n");
+    const auto ground = platformer::dress(level, {}).ground;
+    EXPECT_EQ(ground.at(2, 3), art::kTopEnds + 1);
+    EXPECT_EQ(ground.at(2, 1), art::kBody + (art::kColumns * 3) + 2);
+    EXPECT_EQ(ground.at(3, 0), art::kBody + (art::kColumns * 4) + 3); // its bottom has no surface
+}
+
+TEST(PlatformerDressingTests, PlasmaIsDarkerTheDeeperAndShowsAroundPillars)
+{
+    const Level level = platformer::parseTextLevel(
+        "map:\nP.......F\n#..TTT..#\n#LLTTTLL#\n#LLTTTLL#\n#LLTTTLL#\n#LLTTTLL#\n#LLTTTLL#\n");
+    const platformer::Dressing dressing = platformer::dress(level, {});
+    const auto depth = [](int d) { return art::kDepths + (art::kFlowFrames * d); };
+    EXPECT_EQ(dressing.plasma.at(1, 4), art::kPlasma);
+    EXPECT_EQ(dressing.plasma.at(1, 3), depth(0));
+    EXPECT_EQ(dressing.plasma.at(2, 2), depth(1));
+    EXPECT_EQ(dressing.plasma.at(1, 1), depth(2));
+    EXPECT_EQ(dressing.plasma.at(1, 0), depth(2)); // no deeper shade
+    EXPECT_EQ(dressing.plasma.at(3, 5), tile::kNone);
+    EXPECT_EQ(dressing.plasma.at(3, 4), art::kPlasma); // behind the pillar
+    EXPECT_EQ(dressing.plasma.at(5, 3), depth(0));
+    EXPECT_EQ(dressing.ground.at(3, 5), art::kPillar); // its capital
+    EXPECT_EQ(dressing.ground.at(5, 5), art::kPillar + 2);
+    EXPECT_EQ(dressing.ground.at(4, 4), art::kPillar + 3 + 1);
+    EXPECT_EQ(level.solid.at(4, 4), astra2d::TileCollision::Solid);
+    EXPECT_EQ(level.hazards.size(), 20U);
+}
+
+TEST(PlatformerDressingTests, LedgesHaveEndsAndBridgesARope)
+{
+    const Level level = platformer::parseTextLevel("map:\nP....F\n......\n.----.\n######\n");
+    const platformer::Dressing bridge = platformer::dress(level, {.ropeBridges = true});
+    EXPECT_EQ(bridge.ground.at(1, 1), art::kLedge);
+    EXPECT_EQ(bridge.ground.at(4, 1), art::kLedge + 3);
+    EXPECT_EQ(bridge.rope.at(1, 2), art::kRope);
+    EXPECT_EQ(bridge.rope.at(2, 2), art::kRope + 1);
+    EXPECT_EQ(bridge.rope.at(4, 2), art::kRope + 2);
+    EXPECT_EQ(platformer::dress(level, {}).rope.at(1, 2), tile::kNone);
+}
+
+TEST(PlatformerDressingTests, FourCratesAreABigOne)
+{
+    const Level level = platformer::parseTextLevel("map:\nP....F\n.XX...\n.XX.X.\n######\n");
+    const auto ground = platformer::dress(level, {}).ground;
+    EXPECT_EQ(ground.at(1, 2), art::kCrate + 1);
+    EXPECT_EQ(ground.at(2, 1), art::kCrate + 4);
+    EXPECT_EQ(ground.at(4, 1), art::kCrate);
+}
+
+TEST(PlatformerLevelTests, OnlyTheTopOfALadderCanBeStoodOn)
+{
+    const Level level = platformer::parseTextLevel("map:\nP..F\n.h..\n.h..\n####\n");
+    EXPECT_EQ(level.platforms.at(1, 2), astra2d::TileCollision::OneWay);
+    EXPECT_EQ(level.platforms.at(1, 1), astra2d::TileCollision::Empty);
+    EXPECT_EQ(level.solid.at(1, 1), astra2d::TileCollision::Empty);
 }
 
 TEST(PlatformerLevelTests, IceBasaltAndMossGetATopAndCollide)
 {
-    const Level level = platformer::parseTextLevel("map:\nP.adqF\nIIRRNN\nIIRRNN\n");
+    const Level level = platformer::parseTextLevel("map:\nP....F\nIIRRNN\nIIRRNN\n");
     EXPECT_EQ(level.ground.at(0, 1), tile::kIceTop);
     EXPECT_EQ(level.ground.at(0, 0), tile::kIce);
     EXPECT_EQ(level.ground.at(3, 1), tile::kBasaltTop);
@@ -109,34 +227,18 @@ TEST(PlatformerLevelTests, IceBasaltAndMossGetATopAndCollide)
     EXPECT_EQ(level.ground.at(4, 0), tile::kMoss);
     EXPECT_EQ(level.solid.at(2, 0), astra2d::TileCollision::Solid);
     EXPECT_EQ(level.solid.at(5, 1), astra2d::TileCollision::Solid);
-    EXPECT_EQ(level.decor.at(2, 2), tile::kAlienPlant);
-    EXPECT_EQ(level.decor.at(3, 2), tile::kDish);
-    EXPECT_EQ(level.decor.at(4, 2), tile::kGeode);
-}
-
-TEST(PlatformerLevelTests, ReadsTheDecorationOfNimbusAndPyros)
-{
-    const Level level = platformer::parseTextLevel("map:\nPpwlxnmF\n########\n");
-    EXPECT_EQ(level.decor.at(1, 1), tile::kPuffballs);
-    EXPECT_EQ(level.decor.at(2, 1), tile::kCloudShrub);
-    EXPECT_EQ(level.decor.at(3, 1), tile::kBellFlower);
-    EXPECT_EQ(level.decor.at(4, 1), tile::kCharredTree);
-    EXPECT_EQ(level.decor.at(5, 1), tile::kAshGrass);
-    EXPECT_EQ(level.decor.at(6, 1), tile::kMagmaBoulder);
-    EXPECT_EQ(level.ground.at(4, 1), tile::kNone); // decoration does not collide
 }
 
 TEST(PlatformerLevelTests, ReadsEnemiesPlatformsAndClouds)
 {
-    const Level level = platformer::parseTextLevel("map:\n.v.H..\nPkjMVF\n~~#c..\n");
-    for (const ThingKind kind : {ThingKind::Flyer, ThingKind::Spiker, ThingKind::Spring,
+    const Level level = platformer::parseTextLevel("map:\n.v.H..\nPkZMVF\n~~#...\n");
+    for (const ThingKind kind : {ThingKind::Flyer, ThingKind::Spiker, ThingKind::Barrier,
                                  ThingKind::Heart, ThingKind::Platform, ThingKind::Lift}) {
         EXPECT_EQ(level.count(kind), 1);
     }
     EXPECT_EQ(level.ground.at(0, 0), tile::kCloud);
     EXPECT_EQ(level.platforms.at(1, 0), astra2d::TileCollision::OneWay); // clouds are one-way
     EXPECT_EQ(level.solid.at(1, 0), astra2d::TileCollision::Empty);
-    EXPECT_EQ(level.decor.at(3, 0), tile::kCrystal);
 }
 
 TEST(PlatformerLevelTests, GroundGetsGrassOnTopAndDirtBelow)
@@ -150,12 +252,11 @@ TEST(PlatformerLevelTests, GroundGetsGrassOnTopAndDirtBelow)
     EXPECT_EQ(pillar.ground.at(1, 0), tile::kGrassSingle);
 }
 
-TEST(PlatformerLevelTests, ShortRowsArePaddedAndDecorationIsSeparate)
+TEST(PlatformerLevelTests, ShortRowsArePadded)
 {
-    const Level level = platformer::parseTextLevel("map:\nP\nbF.....\n#######\n");
+    const Level level = platformer::parseTextLevel("map:\nP\n.F\n#######\n");
     EXPECT_EQ(level.width, 7);
-    EXPECT_EQ(level.decor.at(0, 1), tile::kBush);
-    EXPECT_EQ(level.ground.at(0, 1), tile::kNone);
+    EXPECT_EQ(level.ground.at(6, 1), tile::kNone);
     EXPECT_EQ(level.solid.at(0, 1), astra2d::TileCollision::Empty);
 }
 
@@ -166,6 +267,8 @@ TEST(PlatformerLevelTests, MalformedTextLevelsThrow)
     expectError("colour: red\nmap:\nPF\n", "line 1: unknown key 'colour'");
     expectError("this is not a key\n", "line 1");
     expectError("; c\nmap:\nP?F\n", "line 3, column 2: unknown tile '?'");
+    // There is no decoration any more (it was confused with things to touch or avoid).
+    expectError("map:\nPbF\n###\n", "line 2, column 2: unknown tile 'b'");
     expectError("map:\n...F\n####\n", "exactly one player start, not 0");
     expectError("map:\nP.PF\n####\n", "exactly one player start, not 2");
     expectError("map:\nP...\n####\n", "no goal");
@@ -186,14 +289,14 @@ TEST(PlatformerLevelTests, MakesALevelFromATiledMap)
     const nlohmann::json map = nlohmann::json::parse(R"({
       "type": "map", "orientation": "orthogonal", "infinite": false,
       "width": 3, "height": 2, "tilewidth": 16, "tileheight": 16,
-      "properties": [{"name": "name", "type": "string", "value": "Tiled Test"}],
+      "properties": [{"name": "name", "type": "string", "value": "Tiled Test"},
+                     {"name": "message", "type": "string", "value": "onwards"}],
       "tilesets": [{"firstgid": 1, "name": "tiles", "tilewidth": 16, "tileheight": 16,
                     "tilecount": 16, "columns": 8,
                     "tiles": [{"id": 0, "properties": [{"name": "collision", "type": "string", "value": "solid"}]},
                               {"id": 6, "properties": [{"name": "collision", "type": "string", "value": "oneway"}]},
                               {"id": 7, "properties": [{"name": "hazard", "type": "bool", "value": true}]}]}],
       "layers": [
-        {"type": "tilelayer", "name": "decor", "width": 3, "height": 2, "data": [9, 0, 0, 0, 0, 0]},
         {"type": "tilelayer", "name": "ground", "width": 3, "height": 2, "data": [0, 7, 0, 1, 8, 1]},
         {"type": "objectgroup", "name": "objects", "objects": [
           {"id": 1, "type": "player", "point": true, "x": 8, "y": 8},
@@ -202,11 +305,11 @@ TEST(PlatformerLevelTests, MakesALevelFromATiledMap)
       ]})");
     const Level level = platformer::levelFromTiled(astra2d::parseTiledMap(map));
     EXPECT_EQ(level.name, "Tiled Test");
+    EXPECT_EQ(level.message, "onwards");
     EXPECT_EQ(level.width, 3);
     EXPECT_EQ(level.height, 2);
     EXPECT_EQ(level.ground.at(0, 0), 0); // Tiled's bottom row is row 0
     EXPECT_EQ(level.ground.at(1, 1), tile::kPlank);
-    EXPECT_EQ(level.decor.at(0, 1), 8);
     EXPECT_EQ(level.solid.at(0, 0), astra2d::TileCollision::Solid);
     EXPECT_EQ(level.solid.at(1, 0), astra2d::TileCollision::Empty);
     EXPECT_EQ(level.platforms.at(1, 1), astra2d::TileCollision::OneWay);
@@ -242,10 +345,18 @@ TEST(PlatformerLevelTests, TiledLevelErrors)
 TEST(PlatformerLevelTests, ShippedLevelsAreValid)
 {
     const std::filesystem::path levels = std::filesystem::path(ASTRA2D_ASSETS_DIR) / "levels";
-    for (const char* file : {"level1.txt", "level2.tmj", "level3.tmj", "level4.tmj"}) {
+    const std::array<const char*, 3> files = {"level1.txt", "level2.tmj", "level3.tmj"};
+    for (const char* file : files) {
         SCOPED_TRACE(file);
         const Level level = platformer::loadLevel(levels / file);
         EXPECT_FALSE(level.name.empty());
+        // The computer at the end of each level points the way; only the last one ends at the
+        // escape pod.
+        EXPECT_EQ(level.message.empty(), file == files.back());
+        // The terminal prints the message's lines (split at '|'); each must fit its panel.
+        for (const auto line : std::views::split(std::string_view(level.message), '|')) {
+            EXPECT_LE(std::ranges::distance(line), 32);
+        }
         EXPECT_FALSE(level.hint.empty());
         EXPECT_GE(level.count(ThingKind::Coin), 10);
         EXPECT_GE(level.count(ThingKind::Crawler) + level.count(ThingKind::Flyer) +
@@ -257,6 +368,17 @@ TEST(PlatformerLevelTests, ShippedLevelsAreValid)
             EXPECT_LT(thing.position.x, level.size().x);
             EXPECT_GT(thing.position.y, 0.0F);
             EXPECT_LT(thing.position.y, level.size().y);
+        }
+        // Drones side by side make a wider platform; one above another is a misplaced drone
+        // (they would move out of line with each other).
+        for (const platformer::Thing& a : level.things) {
+            for (const platformer::Thing& b : level.things) {
+                const bool drones = (a.kind == ThingKind::Platform || a.kind == ThingKind::Lift) &&
+                                    (b.kind == ThingKind::Platform || b.kind == ThingKind::Lift);
+                EXPECT_FALSE(drones && a.position.x == b.position.x &&
+                             std::abs(a.position.y - b.position.y) == platformer::kTileSize)
+                    << "drones stacked at x " << a.position.x;
+            }
         }
         // The player starts standing on something solid.
         const glm::vec2 start = level.playerStart() / platformer::kTileSize;

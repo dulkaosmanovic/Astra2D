@@ -11,7 +11,7 @@ they can be repeated; the numbers on this page come from one run of `scripts/ben
 <li>**E2:** at 1M objects the ECS updates 3.4× faster than OOP objects, as long as its pools are in the same order; shuffled, it is slower than shuffled objects.</li>
 <li>**E3:** at 5,000 bodies the uniform grid makes the physics step 67× faster than brute force.</li>
 <li>**E4:** aligned towers of 20 boxes stand without drift; with the default 8 solver iterations, towers stacked with small offsets stand up to about 10 boxes; an elastic ball bounces back to its drop height within 0.06 %.</li>
-<li>**E5:** the complete platformer is 18 % of the engine's size.</li>
+<li>**E5:** the complete platformer is 23 % of the engine's size.</li>
 </ul></div>
 
 Setup of the runs:
@@ -214,7 +214,7 @@ before the position, which makes that sum oscillate within a step without any en
 
 ## E5: Is the engine usable?
 
-The platformer (@ref platformer_guide) is a complete game with four planets (levels), enemies, hazards,
+The platformer (@ref platformer_guide) is a complete game with three levels, enemies, hazards,
 sound and a HUD, written only against the public API. `scripts/bench_usability.py` counts its code
 against the engine's and lists the engine names and member functions it uses.
 
@@ -223,12 +223,12 @@ against the engine's and lists the engine names and member functions it uses.
 | part | code lines | comment lines |
 |---|---:|---:|
 | engine (include/ + src/) | 12,710 | 2,738 |
-| unit tests | 6,521 | 337 |
-| platformer (the game) | 2,344 | 260 |
+| unit tests | 6,644 | 346 |
+| platformer (the game) | 2,935 | 340 |
 | other examples | 41 to 570 each | |
 
-**The game is 18 % of the engine's size.** It names 54 engine types and functions from all eight
-modules: most from the scene (21: entities, components, the physics system, Tiled maps) and the
+**The game is 23 % of the engine's size.** It names 54 engine types and functions from all eight
+modules: most from the scene (20: entities, components, the physics system, Tiled maps) and the
 renderer (13), and only a few from the lower layers (`Application`, `ActionMap`, `AudioEngine`,
 `AssetCache`). It also calls 81 engine member functions on the objects it holds (`registry()`,
 `view<...>()`, `drawSprite()`, `setParent()`, ...), most of them again from the scene and the

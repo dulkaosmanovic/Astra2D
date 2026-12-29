@@ -49,7 +49,7 @@ coloured lines without touching OpenGL, so `tests/debug/test_debug.cpp` checks t
 each line with the batched renderer, so a few thousand debug lines cost one or two draw calls.
 
 <div class="astra-figures">
-<div class="astra-figure"><img src="platformer_debug.png" alt="The platformer with F3, in the middle of a jump: the player's box and its velocity, the coins' triggers (yellow), a crawler and the merged boxes of the ground"/><span>The platformer with F3, in the middle of a jump: the player's box and its velocity, the coins' triggers (yellow), a crawler and the merged boxes of the ground</span></div>
+<div class="astra-figure"><img src="platformer_debug.png" alt="The platformer with F3, by the plasma lake: the player's box and its contacts with the ground, the triggers of the orbs, the checkpoint and the plasma (yellow), a flyer and the merged boxes of the ground"/><span>The platformer with F3, by the plasma lake: the player's box and its contacts with the ground, the triggers of the orbs, the checkpoint and the plasma (yellow), a flyer and the merged boxes of the ground</span></div>
 <div class="astra-figure"><img src="physics_playground.png" alt="physics_playground with D: a bullet hitting the pyramid, a tower of boxes, bounding boxes of the static shapes"/><span>physics_playground with D: a bullet hitting the pyramid, a tower of boxes, bounding boxes of the static shapes</span></div>
 </div>
 

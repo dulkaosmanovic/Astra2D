@@ -20,12 +20,12 @@ core,framebufferWidth,member,astra2d/core/window.hpp
 core,input,member,astra2d/core/application.hpp astra2d/core/window.hpp
 core,isHeld,member,astra2d/core/actions.hpp astra2d/core/input.hpp
 core,isPressed,member,astra2d/core/actions.hpp astra2d/core/input.hpp
-core,run,member,astra2d/core/application.hpp
 core,ActionMap,name,astra2d/core/actions.hpp
 core,Application,name,astra2d/core/application.hpp
 core,Connection,name,astra2d/core/signal.hpp
 core,GamepadAxis,name,astra2d/core/input.hpp
 core,GamepadButton,name,astra2d/core/input.hpp
+core,Input,name,astra2d/core/input.hpp
 core,Key,name,astra2d/core/input.hpp
 core/ecs/scene,has,member,astra2d/core/actions.hpp astra2d/ecs/registry.hpp astra2d/scene/tiled_map.hpp
 core/physics/renderer,apply,member,astra2d/core/input.hpp astra2d/physics/geometry.hpp astra2d/renderer/camera_shake.hpp astra2d/renderer/post_process.hpp
@@ -75,6 +75,7 @@ renderer,pixelsPerUnit,member,astra2d/renderer/camera.hpp
 renderer,resetStats,member,astra2d/renderer/renderer2d.hpp
 renderer,setBounds,member,astra2d/renderer/camera_follow.hpp
 renderer,setPixelPerfect,member,astra2d/renderer/camera.hpp
+renderer,setPosition,member,astra2d/renderer/camera.hpp
 renderer,setViewportSize,member,astra2d/renderer/camera.hpp
 renderer,snap,member,astra2d/renderer/camera_follow.hpp
 renderer,stream,member,astra2d/renderer/particles.hpp
@@ -117,7 +118,6 @@ scene,Animator,name,astra2d/scene/components.hpp
 scene,Collider,name,astra2d/scene/components.hpp
 scene,CollisionEvent,name,astra2d/scene/physics_system.hpp
 scene,Interpolated,name,astra2d/scene/components.hpp
-scene,Lifetime,name,astra2d/scene/components.hpp
 scene,PhysicsSystem,name,astra2d/scene/physics_system.hpp
 scene,RigidBody,name,astra2d/scene/components.hpp
 scene,Scene,name,astra2d/scene/scene.hpp

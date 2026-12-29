@@ -3,7 +3,7 @@
  "version": "1.10",
  "tiledversion": "1.10.2",
  "name": "tiles",
- "image": "../textures/tiles.png",
+ "image": "tiles.png",
  "imagewidth": 144,
  "imageheight": 90,
  "tilewidth": 16,
@@ -195,6 +195,16 @@
   },
   {
    "id": 28,
+   "properties": [
+    {
+     "name": "collision",
+     "type": "string",
+     "value": "solid"
+    }
+   ]
+  },
+  {
+   "id": 39,
    "properties": [
     {
      "name": "collision",

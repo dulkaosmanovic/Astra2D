@@ -81,8 +81,8 @@ Towers with random sideways offsets up to 0.050: towers still standing after the
 | part | files | code lines | comment lines | share of the engine |
 |---|---:|---:|---:|---:|
 | engine | 119 | 12,710 | 2,738 | 100 % |
-| tests | 41 | 6,537 | 338 | 51 % |
-| examples/platformer | 8 | 2,223 | 260 | 17 % |
+| tests | 41 | 6,644 | 346 | 52 % |
+| examples/platformer | 12 | 2,935 | 340 | 23 % |
 | examples/physics_playground | 1 | 570 | 47 | 4 % |
 | examples/coin_collector | 1 | 512 | 66 | 4 % |
 | examples/sandbox | 1 | 370 | 40 | 3 % |
@@ -102,7 +102,7 @@ Towers with random sideways offsets up to 0.050: towers still standing after the
 | assets/renderer | texture() |
 | audio | AudioEngine, Sound, muted(), playMusic(), setMuted(), sound() |
 | audio/renderer | play() |
-| core | ActionMap, Application, Connection, GamepadAxis, GamepadButton, Key, axis(), bindAxis(), clearFixedStepPresses(), connect(), framebufferHeight(), framebufferWidth(), input(), isHeld(), isPressed(), run() |
+| core | ActionMap, Application, Connection, GamepadAxis, GamepadButton, Input, Key, axis(), bindAxis(), clearFixedStepPresses(), connect(), framebufferHeight(), framebufferWidth(), input(), isHeld(), isPressed() |
 | core/ecs/scene | has() |
 | core/physics/renderer | apply() |
 | core/renderer | bind() |
@@ -114,5 +114,5 @@ Towers with random sideways offsets up to 0.050: towers still standing after the
 | physics | BodyType, TileCollision, TileGrid, collisionGroups, withoutGroups |
 | physics/renderer | stats() |
 | physics/scene | isGrounded(), rayCast() |
-| renderer | CameraFollow, CameraShake, Font, OrthographicCamera, ParticleEmitter, Renderer2D, SpriteAnimation, SpriteSheet, Texture2D, TextureFilter, TextureSettings, TextureWrap, TileLayer, addTrauma(), atlas(), drawQuad(), drawSprite(), drawTileLayer(), drawTiled(), frame(), measure(), pixelsPerUnit(), resetStats(), setBounds(), setPixelPerfect(), setViewportSize(), snap(), stream(), visibleMax(), visibleMin(), visibleSize(), withParallax() |
-| scene | Animator, Collider, CollisionEvent, Interpolated, Lifetime, PhysicsSystem, RigidBody, Scene, SpriteRenderer, SystemPhase, TiledMap, TiledObject, TiledTile, TiledTileLayer, TilemapCollider, Transform, TriggerContact, addSystem(), boolean(), createEntity(), destroyLater(), fixedUpdate(), loadTiledMap, makeTileGrid, makeTileLayer, objectCenter(), objectLayer(), onCollisionBegin(), onTriggerExit(), other(), registry(), render(), resetInterpolation(), setParent(), string(), tileLayer(), tiledCollision, world(), worldTransform() |
+| renderer | CameraFollow, CameraShake, Font, OrthographicCamera, ParticleEmitter, Renderer2D, SpriteAnimation, SpriteSheet, Texture2D, TextureFilter, TextureSettings, TextureWrap, TileLayer, addTrauma(), atlas(), drawQuad(), drawSprite(), drawTileLayer(), drawTiled(), frame(), measure(), pixelsPerUnit(), resetStats(), setBounds(), setPixelPerfect(), setPosition(), setViewportSize(), snap(), stream(), visibleMax(), visibleMin(), visibleSize(), withParallax() |
+| scene | Animator, Collider, CollisionEvent, Interpolated, PhysicsSystem, RigidBody, Scene, SpriteRenderer, SystemPhase, TiledMap, TiledObject, TiledTile, TiledTileLayer, TilemapCollider, Transform, TriggerContact, addSystem(), boolean(), createEntity(), destroyLater(), fixedUpdate(), loadTiledMap, makeTileGrid, makeTileLayer, objectCenter(), objectLayer(), onCollisionBegin(), onTriggerExit(), other(), registry(), render(), resetInterpolation(), setParent(), string(), tileLayer(), tiledCollision, world(), worldTransform() |

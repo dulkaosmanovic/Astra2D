@@ -8,8 +8,7 @@ Human-made assets used by `examples/platformer`, kept with their licence files. 
 |---|---|---|---|---|
 | `super_grotto_escape/` | Super Grotto Escape (pictures) | Ansimuz (Luis Zuno) | https://ansimuz.itch.io/super-grotto-escape-pack | CC0 (`public-license.pdf`) |
 | `super_grotto_escape/music/` | Super Grotto Escape (music) | Ansimuz | same page | free use, change and redistribution (`public-license.txt`) |
-| `warped_caves/` | Warped Caves | Ansimuz | https://ansimuz.itch.io/warped-caves | CC0 (`public-license.pdf`) |
-| `warped_city/` | Warped City | Ansimuz | https://ansimuz.itch.io/warped-city | CC0 (`public-license.pdf`) |
+| `warped_caves/` | Warped Caves (only its music loop) | Ansimuz | https://ansimuz.itch.io/warped-caves | CC0 (`public-license.pdf`) |
 | `space_background/` | Space Background | Ansimuz | https://ansimuz.itch.io/space-background | CC0 (`public-license.pdf`) |
 | `kenney/digital-audio/` | Digital Audio (4 of its sounds) | Kenney | https://kenney.nl/assets/digital-audio | CC0 (`License.txt`) |
 | `kenney/impact-sounds/` | Impact Sounds (1 sound) | Kenney | https://kenney.nl/assets/impact-sounds | CC0 (`License.txt`) |
@@ -18,5 +17,6 @@ Human-made assets used by `examples/platformer`, kept with their licence files. 
 
 Of the Ansimuz packs only the PNG pictures, the licences and the music are kept: the Photoshop
 and Aseprite sources, GIF previews, single frames already in a sprite sheet and the Phaser demo
-are left out. The itch.io pages of the Ansimuz and hyperpixel packs state that no generative AI
+are left out. All the game's pictures come from Super Grotto Escape and Space Background, so the
+levels share one style; of Warped Caves only the music is used. The itch.io pages of the Ansimuz and hyperpixel packs state that no generative AI
 was used. The Ansimuz packs were downloaded on 2026-12-22, the others on 2026-11-15.

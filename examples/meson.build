@@ -27,6 +27,7 @@ platformer_sources = files(
   'platformer/main.cpp',
   'platformer/game.cpp',
   'platformer/level.cpp',
+  'platformer/dressing.cpp',
   'platformer/controller.cpp'
 )
 executable(

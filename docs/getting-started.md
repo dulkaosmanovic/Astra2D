@@ -11,7 +11,7 @@ git clone --recurse-submodules https://github.com/dulkaosmanovic/Astra2D.git
 cd Astra2D
 scripts/setup.sh                   # compiler, Meson, Ninja, libraries; configures build/
 ninja -C build                     # the engine, the tests and every example
-./build/examples/platformer        # A/D run, Space jump, F3 physics view
+./build/examples/platformer        # A/D run, Space jump, F shoot, W/S climb, F3 physics view
 ```
 
 ## Requirements
@@ -93,7 +93,7 @@ repository root, e.g. `./build/examples/shapes`. Start with `hello_window`, the 
 <div class="astra-example"><img src="scene.png" alt="scene"/><div class="astra-example-body"><span class="astra-example-name">scene</span><span class="astra-example-text"><code>Scene</code>, entities and systems, the parent/child hierarchy, component signals, scene files</span><span class="astra-keys">F5 save · F9 load</span></div></div>
 <div class="astra-example"><img src="coin_collector.png" alt="coin_collector"/><div class="astra-example-body"><span class="astra-example-name">coin_collector</span><span class="astra-example-text">A small game on the Scene: systems, <code>PhysicsSystem</code> triggers and collisions, <code>Lifetime</code>, a <code>ParticleEmitter</code>, camera shake</span><span class="astra-keys">F3 physics view · F2 statistics</span></div></div>
 <div class="astra-example"><img src="physics_playground.png" alt="physics_playground"/><div class="astra-example-body"><span class="astra-example-name">physics_playground</span><span class="astra-example-text">The physics module: body types, stacks, bullets, one-way platforms, tile maps, the three broad phases</span><span class="astra-keys">click spawns · drag pulls · B broad phase · D debug</span></div></div>
-<div class="astra-example"><img src="platformer_level1.png" alt="platformer"/><div class="astra-example-body"><span class="astra-example-name">platformer</span><span class="astra-example-text"><b>Astra Run</b>: every module together, from Tiled maps to physics events and audio (@ref platformer_guide "guide")</span><span class="astra-keys">A/D run · Space jump · F3 physics view</span></div></div>
+<div class="astra-example"><img src="platformer_level1.png" alt="platformer"/><div class="astra-example-body"><span class="astra-example-name">platformer</span><span class="astra-example-text"><b>Astra Run</b>: every module together, from Tiled maps to physics events and audio (@ref platformer_guide "guide")</span><span class="astra-keys">A/D run · Space jump · F shoot · W/S climb · F3 physics view</span></div></div>
 <div class="astra-example"><img src="sandbox.png" alt="Sandbox"/><div class="astra-example-body"><span class="astra-example-name">Sandbox</span><span class="astra-example-text">Core, renderer and scene together: interpolation, parallax, camera rotation, a hot-reloaded shader</span><span class="astra-keys">WASD · Q/E rotate · P CRT effect</span></div></div>
 <div class="astra-example"><img src="renderer_stress.jpg" alt="renderer_stress"/><div class="astra-example-body"><span class="astra-example-name">renderer_stress</span><span class="astra-example-text">The sprite batcher under load, batched or one draw call per sprite (E1)</span><span class="astra-keys">B batching · Up/Down count</span></div></div>
 </div>

@@ -43,6 +43,7 @@ test_sources = files(
   'examples/test_platformer.cpp',
   # The platformer example's game logic (no OpenGL), tested in examples/test_platformer.cpp.
   '../examples/platformer/level.cpp',
+  '../examples/platformer/dressing.cpp',
   '../examples/platformer/controller.cpp'
 )
 
